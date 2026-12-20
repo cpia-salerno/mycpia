@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>EMBER – Questionari docenti</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;color:#1e293b;font-family:"Nunito",system-ui,sans-serif;font-size:17px}
+button,input,select{font-family:inherit;font-size:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:3px}
+.wrap{max-width:620px;margin:auto;padding:18px 16px 40px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:14px;min-height:44px}
+.top .titolo{flex:1;font-weight:800;color:#1d4ed8;font-size:15px;letter-spacing:.02em}
+.indietro{border:0;background:#e8efff;color:#1d4ed8;border-radius:10px;padding:9px 13px;font-weight:800}
+.barra{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin-bottom:18px}
+.barra div{height:100%;background:#2563eb;width:0;transition:width .25s}
+.card{background:#fff;border-radius:20px;box-shadow:0 8px 26px #15233c12;padding:22px 20px}
+h1{font-size:27px;margin:0 0 8px;line-height:1.2}
+h2{font-size:21px;margin:0 0 10px;line-height:1.3}
+p{line-height:1.6;margin:0 0 14px}
+.muted{color:#64748b}.small{font-size:14px}
+.istruzioni{background:#f8fafc;border-left:4px solid #93c5fd;padding:10px 12px;border-radius:8px;font-size:15px;color:#475569;margin-bottom:16px;line-height:1.5}
+.item{font-size:20px;font-weight:700;line-height:1.4;margin:6px 0 18px}
+.opzioni{display:flex;flex-direction:column;gap:9px}
+.opz{border:2px solid #cbd5e1;background:#fff;border-radius:13px;padding:13px 14px;text-align:left;font-weight:700;color:#1e293b;display:flex;align-items:center;gap:12px;min-height:52px}
+.opz .n{display:grid;place-items:center;min-width:34px;height:34px;border-radius:9px;background:#e8efff;color:#1d4ed8;font-weight:800}
+.opz.sel{border-color:#2563eb;background:#eff6ff}
+.opz.sel .n{background:#2563eb;color:#fff}
+.termo .opz{padding:8px 14px;min-height:44px}
+.button{border:0;border-radius:12px;background:#2563eb;color:#fff;padding:14px 18px;font-weight:800;width:100%;margin-top:8px}
+.button.sec{background:#e8efff;color:#1d4ed8}
+.field{margin-bottom:18px}
+.field>label,.field>.lab{display:block;font-weight:800;margin-bottom:8px}
+.radio{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:11px;margin-bottom:7px;font-weight:600}
+.radio input{width:20px;height:20px;accent-color:#2563eb;flex:none}
+input[type=number],select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:11px;background:#fff;color:#1e293b}
+.data{display:grid;grid-template-columns:1fr 1.6fr 1.2fr;gap:8px}
+.check{display:flex;gap:10px;align-items:flex-start;margin:14px 0;font-weight:600;line-height:1.5}
+.check input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#2563eb}
+.errore{background:#fef2f2;color:#991b1b;border-radius:10px;padding:10px 12px;margin:10px 0;font-weight:700;display:none}
+.errore.on{display:block}
+.ok{background:#ecfdf5;color:#065f46;border-radius:10px;padding:12px;margin:10px 0;font-weight:700}
+.codice-box{font-size:24px;font-weight:800;text-align:center;background:#eff6ff;border-radius:12px;padding:14px;margin:10px 0 16px;letter-spacing:.04em}
+.menu a{display:block;text-decoration:none}
+.link-riga{border-top:1px solid #e2e8f0;padding:14px 0;break-inside:avoid}
+.link-riga code{font-size:12px;word-break:break-all;color:#475569}
+.qr svg{width:150px;height:150px}
+.test{background:#fef3c7;color:#92400e;text-align:center;font-weight:800;padding:6px;font-size:14px}
+@media print{.noprint{display:none}.card{box-shadow:none}body{background:#fff}}
+</style>
+</head>
+<body>
+<div id="banner-test" class="test" hidden>MODALITÀ PROVA: le risposte sono segnate come test</div>
+<main class="wrap" id="app" aria-live="polite"></main>
+
+<script>
+/* ==================================================================
+   CONFIGURAZIONE – le uniche parti da modificare di solito
+   ================================================================== */
+
+// Indirizzo dell'app web Google Apps Script (Pubblica > Gestisci deployment > URL che finisce con /exec)
+const SAVE_URL = "https://script.google.com/macros/s/AKfycby1uBpWxAxkCn1QShUsHrdNjcFzK4EIqkLgTcBpxYsR-cG1YMQlBVY2BUGN45yVlUNgnQ/exec";
+
+// Cambiala quando modifichi item o strumenti: finisce in ogni riga del foglio
+const VERSIONE = "2026-12-v7";
+
+// Numero massimo di incontri (per i link delle sessioni)
+const NUMERO_INCONTRI = 6;
+
+// true = alla fine di ogni sessione (fase "dopo") si aggiunge il questionario lampo
+const LAMPO_A_FINE_SESSIONE = false;
+
+// Slide dei moduli per il ripasso (link ?m=materiali). Restano BLOCCATE fino alla fine dello studio.
+// Dopo il T2: caricare i PDF nella cartella materiali/ accanto a index.html (modulo1.pdf ... modulo6.pdf)
+// e mettere true. Prima di allora NON caricare i PDF: GitHub Pages è pubblico.
+const MATERIALI_DISPONIBILI = false;
+const MATERIALI = [
+  ["modulo1.pdf", "Modulo 1 – Il corpo dell'apprendimento"],
+  ["modulo2.pdf", "Modulo 2 – Migrazione, trauma ed esperienze avverse"],
+  ["modulo3.pdf", "Modulo 3 – Dal riconoscimento del disagio alla risposta educativa"],
+  ["modulo4.pdf", "Modulo 4 – Oltre il silenzio: vulnerabilità e violenza di genere"],
+  ["modulo5.pdf", "Modulo 5 – La presenza del/la docente"],
+  ["modulo6.pdf", "Modulo 6 – Dal/la docente presente alla classe consapevole"]
+];
+
+const SCALE = {
+  pss: [[0,"Mai"],[1,"Quasi mai"],[2,"A volte"],[3,"Abbastanza spesso"],[4,"Molto spesso"]],
+  maia: [[0,"Mai"],[1,"Raramente"],[2,"Qualche volta"],[3,"Spesso"],[4,"Quasi sempre"],[5,"Sempre"]],
+  // Termometro del distress: dal 10 in alto allo 0 in basso, come il termometro originale
+  dt: [[10,"10 – Distress estremo"],[9,"9"],[8,"8"],[7,"7"],[6,"6"],[5,"5"],[4,"4"],[3,"3"],[2,"2"],[1,"1"],[0,"0 – Nessun distress"]]
+};
+
+const MAIA_ISTR = "Di seguito troverai una lista di affermazioni. Indica quanto spesso ciascuna affermazione si riferisce a te <b>generalmente nella vita quotidiana</b>.";
+
+const STRUMENTI = {
+  // PSS-10, traduzione italiana di Andrea Fossati (Università Vita-Salute San Raffaele), testo originale.
+  // Adattamenti: "circolettando" -> "toccando" nelle istruzioni; forme al maschile rese con /a (item 1, 3, 4, 9).
+  pss: { titolo: "Scala per lo Stress Percepito", scala: "pss",
+    istr: "Le domande contenute in questa scala riguardano i Suoi sentimenti e pensieri durante l'<b>ultimo mese</b>. Per ogni domanda, Le viene chiesto di indicare la sua risposta toccando la frequenza con cui si è sentito/a o ha pensato in un certo modo.",
+    items: [
+      ["pss1","Nell’ultimo mese, con che frequenza si è sentito/a fuori di sé poiché è avvenuto qualcosa di inaspettato?"],
+      ["pss2","Nell’ultimo mese, con che frequenza ha avuto la sensazione di non essere in grado di avere controllo sulle cose importanti della sua vita?"],
+      ["pss3","Nell’ultimo mese, con che frequenza si è sentito/a nervoso/a o “stressato/a”?"],
+      ["pss4","Nell’ultimo mese, con che frequenza si è sentito/a fiducioso/a sulla sua capacità di gestire i suoi problemi personali?"],
+      ["pss5","Nell’ultimo mese, con che frequenza ha avuto la sensazione che le cose andassero come diceva lei?"],
+      ["pss6","Nell’ultimo mese, con che frequenza ha avuto la sensazione di non riuscire a star dietro a tutte le cose che doveva fare?"],
+      ["pss7","Nell’ultimo mese, con che frequenza ha avvertito di essere in grado di controllare ciò che la irrita nella sua vita?"],
+      ["pss8","Nell’ultimo mese, con che frequenza ha sentito di padroneggiare la situazione?"],
+      ["pss9","Nell’ultimo mese, con che frequenza è stato/a arrabbiato/a per cose che erano fuori dal suo controllo?"],
+      ["pss10","Nell’ultimo mese, con che frequenza ha avuto la sensazione che le difficoltà si stavano accumulando a un punto tale per cui non poteva superarle?"]
+    ]},
+  maia: { titolo: "Consapevolezza del corpo", scala: "maia", istr: MAIA_ISTR,
+    items: [
+      ["maian1","Quando sono teso/a noto in che punti del mio corpo è localizzata la tensione"],
+      ["maian2","Noto quando sono a disagio nel mio corpo"],
+      ["maian3","Noto i punti del mio corpo in cui mi sento a mio agio"],
+      ["maian4","Noto i cambiamenti nel mio respiro, per esempio se rallenta/accelera"],
+      ["maiaea1","Noto in che modo il mio corpo cambia quando sono arrabbiato/a"],
+      ["maiaea2","Quando qualcosa va storto nella mia vita, riesco a percepirlo nel mio corpo"],
+      ["maiaea3","Noto di sentire il mio corpo diverso dopo un'esperienza serena"],
+      ["maiaea4","Noto che il mio respiro diventa libero e agevole quando mi sento a mio agio"],
+      ["maiaea5","Noto come il mio corpo cambia quando mi sento felice/gioioso/a"],
+      ["maiasr1","Quando mi sento sopraffatto/a, riesco a trovare dentro di me un posto tranquillo"],
+      ["maiasr2","Quando rivolgo la consapevolezza sul mio corpo, provo un senso di calma"],
+      ["maiasr3","Riesco a utilizzare il mio respiro per ridurre la tensione"],
+      ["maiasr4","Quando mi assalgono i pensieri, posso calmare la mente concentrandomi sul mio corpo/respiro"]
+    ]},
+  // Termometro del distress, riferito al momento presente (prima e dopo l'attività)
+  dt: { titolo: "Termometro del distress", scala: "dt", termometro: true,
+    istr: "Tocca il numero da 0 a 10 che meglio descrive quanto <b>distress</b> (disagio emotivo) provi <b>in questo momento</b>.",
+    items: [["dt","Quanto distress provi in questo momento?"]] },
+  // Questionario lampo (facoltativo, vedi LAMPO_A_FINE_SESSIONE)
+  lampo_maia: { titolo: "Ultima settimana: il corpo", scala: "maia",
+    istr: "Pensando all'<b>ultima settimana</b>, indica quanto spesso ciascuna affermazione si riferisce a te.",
+    items: [
+      ["lmaia1","Quando sono stato/a teso/a, ho notato in che punti del mio corpo era localizzata la tensione"],
+      ["lmaia2","Quando qualcosa è andato storto, sono riuscito/a a percepirlo nel mio corpo"],
+      ["lmaia3","Sono riuscito/a a utilizzare il mio respiro per ridurre la tensione"]
+    ]}
+};
+
+/* ---------- Test di conoscenza (H5) ----------
+   Un test per modulo, 15 domande a scelta multipla.
+   Moduli 1-5: all'inizio dell'incontro successivo (link ?m=K1 ... ?m=K5).
+   Modulo 6: dentro il questionario finale T1 (salvato a parte come K6).
+   Intero corso (30 domande nuove): dentro il follow-up T2 (salvato a parte come KF).
+   Le risposte corrette NON stanno qui ma nello script Google (CHIAVI_CONOSCENZA),
+   così i docenti non possono vederle aprendo il codice della pagina.
+   Domande riviste da Deborah il 20/12/2026 (fonte: domande/domande.py). Formato:
+     ["Testo della domanda", ["opzione A", "opzione B", "opzione C", "opzione D"]],
+*/
+const CONOSCENZA = {
+  1: { titolo: "Modulo 1", domande: [
+    ["Nel percorso, che cosa si intende per vulnerabilità?", ["Una caratteristica stabile della persona, dovuta soprattutto a un trauma vissuto", "Una condizione in cui le risorse per far fronte all'ambiente sono ridotte", "Un altro modo di chiamare il disturbo da stress post-traumatico", "La condizione di fragilità che accomuna tutte le persone migranti"]],
+    ["Che cosa significa \"regolarsi\" in questo percorso?", ["Riuscire a restare calmi in ogni situazione, anche la più difficile", "Eliminare il prima possibile le emozioni negative", "Controllare con la forza di volontà ogni impulso", "Poter cambiare stato in base a ciò che la situazione richiede"]],
+    ["Qual è la differenza tra autoregolazione ed eteroregolazione?", ["La prima riguarda i propri stati, la seconda il sostegno alla regolazione degli studenti", "La prima riguarda gli studenti, la seconda il modo in cui il docente regola se stesso", "La prima riguarda il metodo di studio, la seconda la gestione delle emozioni", "Sono due modi diversi, usati da autori diversi, per indicare la stessa cosa"]],
+    ["Che cosa sostiene la cognizione incarnata (embodied cognition)?", ["La mente elabora le informazioni in modo indipendente dal corpo", "Il corpo conta soprattutto nelle attività motorie e sportive", "La cognizione emerge dall'interazione tra organismo, corpo e ambiente", "Apprendere significa modificare un comportamento osservabile e misurabile"]],
+    ["Nella prospettiva enattiva, che cosa significa \"enazione\"?", ["La cognizione fa emergere il mondo nell'interazione tra organismo e ambiente", "La cognizione costruisce una copia fedele di un mondo che esiste già", "Si impara soprattutto osservando e imitando un modello esperto", "Si fissano le conoscenze attraverso la ripetizione e l'esercizio"]],
+    ["Che cosa aggiunge l'approccio EMBER all'enattivismo?", ["Propone di sostituire una parte delle lezioni disciplinari con pratiche corporee", "Offre ai docenti un protocollo per trattare i sintomi del trauma in classe", "Si concentra sulle regole e sulla gestione disciplinare del gruppo classe", "L'interazione con l'ambiente dipende anche da quanto si sanno regolare i propri stati"]],
+    ["Secondo il modulo, che rapporto c'è tra autoregolazione e apprendimento?", ["È una fase preliminare, da completare prima di iniziare a imparare", "Ne fa già parte: regolarsi è già partecipare all'apprendimento", "Conta soprattutto per chi ha avuto esperienze traumatiche", "Riguarda lo psicologo e i servizi, non il lavoro della scuola"]],
+    ["Che cos'è l'interocezione?", ["La percezione della posizione e del movimento delle diverse parti del corpo", "La percezione dell'equilibrio e dell'orientamento del corpo nello spazio", "La percezione dei segnali interni, come battito, respiro, fame o tensione", "La capacità di riconoscere le emozioni osservando il volto degli altri"]],
+    ["Che cosa dice il modulo su interocezione e trauma?", ["Portare l'attenzione dentro il corpo è sempre il modo più sicuro per calmarsi", "Chi ha vissuto un trauma, di solito, non percepisce più i segnali del corpo", "Chi ha vissuto un trauma sente sempre il proprio corpo in modo più intenso", "Per alcuni sentire il corpo aumenta il disagio: serve un'alternativa esterna"]],
+    ["Un corsista si muove lentamente, risponde in ritardo e sembra \"assente\". Quale lettura è coerente con il modulo?", ["Sono segnali con molte cause possibili, da leggere come ipotesi", "Sono segnali tipici di chi ha vissuto un evento traumatico", "Sono segnali di scarsa motivazione e di poco interesse per il corso", "Sono sintomi dissociativi da segnalare subito a uno psicologo"]],
+    ["Che cosa dice il modulo sulla lettura delle espressioni del volto?", ["Le espressioni sono universali e si leggono allo stesso modo in tutte le culture", "Un'espressione del volto rivela con certezza lo stato interno della persona", "Un'espressione è un'ipotesi da verificare nella relazione", "In classe conviene non dare peso alle espressioni dei corsisti"]],
+    ["Che cos'è la \"finestra di tolleranza\"?", ["Il tempo massimo per cui si riesce a mantenere l'attenzione durante una lezione", "La fascia di attivazione in cui si riesce a pensare, sentire e relazionarsi", "Il margine di tolleranza del docente verso i comportamenti di disturbo", "La soglia di disagio oltre la quale il docente deve chiamare lo psicologo"]],
+    ["Un corsista è molto agitato e alza la voce. Quale prima risposta è coerente con il modulo?", ["Presenza calma, meno richieste, tempo; l'autocontrollo si chiede dopo", "Chiedergli con fermezza di controllarsi subito, davanti alla classe", "Spiegargli con calma le conseguenze disciplinari del suo comportamento", "Invitarlo a raccontare che cosa gli è successo per farlo sfogare"]],
+    ["Che cos'è la co-regolazione?", ["Una tecnica di rilassamento che ciascuno pratica da solo, a casa o in classe", "La definizione condivisa con il gruppo classe delle regole di comportamento", "Regolare il proprio stato anche attraverso gli altri, in relazioni affidabili", "Il controllo reciproco dei comportamenti tra compagni di classe"]],
+    ["Quale di queste azioni NON è chiesta ai docenti?", ["Offrire prevedibilità, scelta e la possibilità di non partecipare", "Invitare a richiamare ricordi dolorosi, anche con disegni o rilassamento", "Conoscere i canali di invio del CPIA e sapere quando usarli", "Segnalare le preoccupazioni seguendo le procedure della scuola"]]
+  ] },
+  2: { titolo: "Modulo 2", domande: [
+    ["Secondo il modulo, che cos'è la migrazione?", ["Il viaggio che porta dal Paese di origine al Paese di arrivo", "Un'esperienza che in genere si conclude con l'arrivo in Italia", "Un processo che inizia prima della partenza e continua dopo l'arrivo", "Un'esperienza che riguarda soprattutto chi fugge da una guerra"]],
+    ["Che cosa dice il modulo sullo stress dopo l'arrivo (documenti, isolamento, discriminazione)?", ["Conta quanto il passato, e su di esso scuola e territorio possono agire", "Conta poco rispetto a ciò che la persona ha vissuto prima di partire", "Tende a scomparire quando la persona trova un lavoro e una casa", "Riguarda soprattutto i minori stranieri non accompagnati"]],
+    ["Che cos'è l'effetto \"migrante sano\" (Healthy Migrant)?", ["Le persone migranti restano più sane della popolazione italiana per tutta la vita", "Chi parte per motivi economici è in genere meno in salute della media del suo Paese", "La migrazione, nel lungo periodo, migliora la salute di chi parte", "Chi parte è spesso più sano, ma il vantaggio si riduce se resta ai margini"]],
+    ["Quale affermazione su trauma e salute mentale è corretta secondo il modulo?", ["La maggior parte delle persone che hanno vissuto un trauma sviluppa un disturbo", "Molti non sviluppano un disturbo, ma tra i rifugiati il rischio è più alto", "Rifugiati e richiedenti asilo hanno lo stesso rischio della popolazione generale", "Tutte le persone migranti hanno vissuto almeno un evento traumatico"]],
+    ["Che cos'è lo stress traumatico continuo?", ["Il segno lasciato nell'adulto da un trauma vissuto durante l'infanzia", "Lo stress di chi ascolta spesso, per lavoro, storie di violenza e perdita", "Una reazione normale a un evento difficile, che passa in pochi giorni", "Una minaccia dopo l'altra, senza un vero periodo di sicurezza"]],
+    ["Un corsista arriva spesso stanco e fa molte assenze. Quale lettura è coerente con il modulo?", ["È probabile che stia attraversando un periodo di depressione", "Un segnale da solo non dice nulla: le cause possibili sono molte", "È un segno di disinteresse per il corso e per lo studio", "Conviene chiedergli della sua storia migratoria per capire meglio"]],
+    ["Come esprimono spesso il disagio molte persone, secondo il modulo?", ["Con mal di testa, dolori o una stanchezza che non passa", "Con il pianto o con una tristezza visibile a tutti", "Raramente, perché in molte culture il disagio resta nascosto", "Mai con disturbi fisici, che indicano invece un problema medico"]],
+    ["Come può mostrarsi la depressione negli adulti in classe?", ["Sempre con una tristezza evidente, che i compagni notano subito", "Soprattutto con euforia, iperattività e voglia di partecipare", "Anche con irritabilità o rabbia, ritiro e assenze", "Solo in chi ha vissuto una guerra o una persecuzione"]],
+    ["Quale di questi segnali richiede sempre di agire?", ["Pensieri ricorrenti di morte o di farsi del male", "Una stanchezza frequente, che dura da qualche settimana", "Ritardi ripetuti all'inizio delle lezioni del mattino", "Difficoltà di concentrazione durante le attività scritte"]],
+    ["Una corsista sobbalza ai rumori improvvisi e a volte sembra lontana dal presente. Che cosa suggerisce il modulo?", ["Chiederle con delicatezza che cosa le è successo durante il viaggio", "Spiegarle che potrebbe avere un disturbo da stress post-traumatico", "Proporle di disegnare un ricordo, per aiutarla a elaborarlo", "Classe prevedibile, una pausa e, se persiste, parlarne con il referente"]],
+    ["Che cosa accade alla finestra di tolleranza nello stress continuo?", ["Si allarga, perché con il tempo la persona si abitua al pericolo", "Si spegne del tutto l'attivazione e la persona resta immobile", "Il ritorno alla sicurezza non si completa e la finestra si restringe", "Resta uguale a quella di chi non vive situazioni di stress"]],
+    ["Quale conclusione trae il modulo dallo studio su consapevolezza interocettiva e sintomi fisici?", ["Prestare più attenzione al corpo riduce sempre i sintomi fisici", "Ascoltare il corpo può aiutare ma anche amplificare il disagio", "Con chi ha vissuto un trauma le pratiche corporee vanno evitate", "L'attenzione al corpo è la causa principale dei sintomi fisici"]],
+    ["Perché in classe non si lavora sui ricordi dolorosi?", ["Perché è sicuro solo in un setting clinico, con un terapeuta formato", "Perché i ricordi dolorosi non hanno effetti sull'apprendimento", "Perché i corsisti adulti di solito non hanno ricordi traumatici", "Perché richiederebbe troppo tempo rispetto al programma"]],
+    ["Un/a corsista dice di pensare di farsi del male. Che cosa indica il modulo?", ["Promettergli il segreto, per non perdere la sua fiducia", "Restare con lui/lei, chiedere chiaramente, non promettere il segreto", "Evitare la domanda diretta, perché potrebbe aumentare il rischio", "Valutare da soli il livello di rischio prima di coinvolgere altri"]],
+    ["Un corsista sembra disinteressato o oppositivo. Che cosa ricorda il modulo?", ["È quasi sempre un problema di motivazione allo studio", "Va richiamato con fermezza, per non perdere la classe", "Prima di apprendere serve potersi sentire al sicuro", "Va segnalato subito ai servizi sanitari del territorio"]]
+  ] },
+  3: { titolo: "Modulo 3", domande: [
+    ["Quale di queste frasi è un'osservazione, non un'interpretazione?", ["\"È arrivato in ritardo 3 volte questa settimana\"", "\"Non gli interessa per niente il corso\"", "\"È svogliato e poco motivato per il corso\"", "\"Fa apposta a disturbare la lezione e gli altri\""]],
+    ["Quale di queste frasi è un'interpretazione?", ["\"Non ha consegnato gli ultimi due compiti\"", "\"Durante la lettura guarda fuori dalla finestra\"", "\"È oppositivo con me e con le mie richieste\"", "\"Ha lasciato l'aula a metà lezione\""]],
+    ["Qual è la differenza tra osservare e interpretare?", ["Osservare è più soggettivo, perché dipende da chi guarda", "Osservare descrive i fatti; interpretare formula un'ipotesi", "Per un docente con esperienza le due cose coincidono", "Interpretare è sempre un errore, da evitare in classe"]],
+    ["Quali sono le quattro aree dei possibili segnali di disagio presentate nel modulo?", ["Fisica, familiare, economica e legale", "Linguistica, culturale, religiosa e sociale", "Sensoriale, motoria, verbale e scolastica", "Emotiva, comportamentale, cognitiva, corporea"]],
+    ["In quale area rientrano isolamento, evitamento e assenze frequenti?", ["Emotiva", "Cognitiva e dell'apprendimento", "Comportamentale", "Corporea"]],
+    ["Che cosa indica un segnale di disagio, secondo il modulo?", ["Una possibile vulnerabilità, da leggere insieme ad altri segnali e nel tempo", "Un disturbo, se si ripete almeno due volte nella stessa settimana", "Una diagnosi che il docente può formulare se i segnali sono numerosi", "Niente di utile per il docente, che si occupa della didattica"]],
+    ["Un corsista dorme sul banco. Quale atteggiamento è coerente con il modulo?", ["Concludere che il corso non gli interessa e che va motivato", "Richiamarlo davanti alla classe, perché il comportamento non si ripeta", "Ipotizzare una depressione e segnalarlo subito al referente", "Formulare più ipotesi e raccogliere informazioni prima di concludere"]],
+    ["Quali domande aiutano a sospendere il giudizio?", ["\"Chi ha ragione? Chi ha cominciato? Chi deve chiedere scusa?\"", "\"Che cosa osservo? Quali altre spiegazioni? Che cosa mi manca?\"", "\"Quale sanzione è prevista? Chi devo avvisare? Entro quando?\"", "\"Come evito che succeda ancora? Come lo spiego alla classe?\""]],
+    ["Quale cambio di domanda propone il modulo?", ["Da \"Che cosa non va in lui?\" a \"Di che cosa ha bisogno per partecipare?\"", "Da \"Perché lo fa?\" a \"Da quanto tempo e quante volte lo fa?\"", "Da \"Che cosa gli è successo?\" a \"Come posso correggere il comportamento?\"", "Da \"Come sta oggi?\" a \"A chi devo segnalare la situazione?\""]],
+    ["Quali sono le quattro condizioni che la risposta educativa favorisce?", ["Disciplina, motivazione, valutazione e recupero", "Ascolto, diagnosi, invio ai servizi e controllo", "Sicurezza, prevedibilità, relazione, co-regolazione", "Silenzio, ordine, puntualità e rispetto delle regole"]],
+    ["Quale di queste pratiche favorisce la prevedibilità?", ["Cambiare spesso attività senza preavviso, per tenere alta l'attenzione", "Dare tutte le consegne insieme all'inizio, così nessuno si perde", "Variare ogni volta l'inizio della lezione, per evitare la noia", "Routine chiare e cambiamenti di aula, orario o docente annunciati prima"]],
+    ["Che cosa significa co-regolare in classe?", ["Chiedere ai corsisti di imparare a calmarsi da soli", "Usare con intenzione voce, ritmo, vicinanza o un collega", "Affidare la gestione della classe a un corsista di fiducia", "Applicare a tutti le stesse regole, senza alcuna eccezione"]],
+    ["Che cosa serve, secondo il modulo, prima di co-regolare la classe?", ["Ripetere le regole di classe, in modo chiaro e fermo", "Chiamare il referente, perché sia presente in aula", "Accorgersi del proprio stato e regolarlo, con una breve pausa", "Mettere da parte le proprie emozioni, senza farci caso"]],
+    ["Quale di queste situazioni è un criterio per condividere un caso con il referente o la dirigenza?", ["I segnali durano da settimane oppure stanno peggiorando", "Un corsista arriva in ritardo una volta, senza avvisare", "Un corsista non ha svolto il compito assegnato per casa", "Un corsista sembra stanco e assonnato un lunedì mattina"]],
+    ["Come va documentata una situazione di disagio?", ["Annotando le proprie impressioni e le diagnosi possibili", "Con data, fatti, parole della persona e azioni svolte", "Raccontandola ai colleghi in sala docenti, per avere pareri", "Senza scrivere nulla, per rispetto della privacy della persona"]]
+  ] },
+  4: { titolo: "Modulo 4", domande: [
+    ["Secondo la Dichiarazione ONU del 1993, che cos'è la violenza contro le donne?", ["Ogni aggressione fisica compiuta da un uomo contro una donna", "La violenza fisica e sessuale, esclusa quella psicologica", "La violenza che avviene all'interno del matrimonio o della coppia", "Ogni atto fondato sul genere che causa o può causare danno o sofferenza"]],
+    ["Che cos'è il controllo coercitivo?", ["Una singola aggressione fisica grave, spesso denunciata", "Un controllo che limita la libertà, anche senza aggressioni fisiche", "Una forma di gelosia normale e frequente nelle coppie", "Un provvedimento del giudice che limita i contatti tra due persone"]],
+    ["Come può iniziare una relazione violenta, secondo il modulo?", ["Con comportamenti che sembrano normali, giustificati come amore", "Sempre con un'aggressione fisica, anche se di lieve entità", "Senza alcun segnale riconoscibile prima della violenza", "Con segnali che soltanto uno psicologo è in grado di riconoscere"]],
+    ["Perché \"Perché non lo lascia?\" è una domanda fuorviante?", ["Perché lasciare il partner violento è sempre la soluzione migliore", "Perché spesso le donne non vogliono davvero cambiare la propria situazione", "Perché restare non è sempre una scelta libera e lasciare può essere rischioso", "Perché è una domanda troppo personale per essere fatta in classe"]],
+    ["Quale domanda propone il modulo al posto di \"Perché non lo lascia?\"", ["\"Perché non ha ancora presentato una denuncia alla polizia?\"", "\"Che cosa rende difficile o rischioso lasciarlo?\"", "\"Che cosa ha fatto lei per provocare quella reazione?\"", "\"Da quanto tempo va avanti questa situazione in casa?\""]],
+    ["Quale di queste condizioni può rendere particolarmente difficile per una donna migrante interrompere una relazione violenta?", ["Una buona conoscenza della lingua italiana", "Un lavoro stabile e una casa intestata a lei", "Una rete di familiari in Italia che la sostiene", "Un permesso di soggiorno legato al partner"]],
+    ["Una corsista accenna a una situazione di violenza. Quale prima risposta è coerente con il modulo?", ["\"Ti ascolto e non ti giudico. Racconta solo quello che vuoi.\"", "\"Devi denunciarlo subito, non puoi aspettare oltre.\"", "\"Raccontami tutto nei dettagli, così posso davvero aiutarti.\"", "\"Sei proprio sicura che sia andata così? Pensaci bene.\""]],
+    ["Che cos'è la ri-vittimizzazione?", ["Una nuova aggressione compiuta dallo stesso autore dopo la denuncia", "La denuncia presentata dalla vittima alle forze dell'ordine", "Il danno aggiuntivo causato da chi dovrebbe aiutare", "Il ritorno forzato della persona nel suo Paese di origine"]],
+    ["Secondo il modulo, chi riguarda la violenza di genere?", ["Soprattutto i Paesi a basso reddito", "Soprattutto le famiglie con basso livello di istruzione", "Soprattutto le donne migranti arrivate da poco", "Tutte le culture e tutti i contesti sociali"]],
+    ["Che cosa distingue l'ascolto dall'indagine?", ["Chi ascolta non chiede dettagli inutili né verifica il racconto", "Chi ascolta verifica il racconto con domande ripetute e precise", "Chi ascolta sente anche la versione del presunto autore", "Chi ascolta raccoglie le testimonianze degli altri corsisti"]],
+    ["Nel caso di Jallow, quale informazione cambia il quadro di rischio?", ["Jallow soffre molto per un amore che non è ricambiato", "Lei lo ha bloccato, ma lui continua a cercarla con nuove schede", "Jallow riferisce spesso mal di testa e altri disturbi fisici", "Jallow ha difficoltà di apprendimento e di comunicazione"]],
+    ["Quando emerge quell'informazione, come cambia la domanda della docente?", ["Dalla sofferenza della ragazza a quella di Jallow", "Dalla situazione in classe a quella nella famiglia di Jallow", "Dalla sofferenza di chi parla al rischio per un'altra persona", "Dalla valutazione del rischio alla programmazione didattica"]],
+    ["Che cos'è il 1522?", ["Il numero antiviolenza e stalking, gratuito, 24 ore su 24", "Il numero per le emergenze dei carabinieri, attivo in tutta Italia", "Un numero di ascolto dedicato solo a bambini e adolescenti", "Un servizio attivo solo in orario d'ufficio e solo in lingua italiana"]],
+    ["Davanti a una possibile persecuzione, come nel caso di Jallow, qual è il passo coerente con il modulo?", ["Contattare personalmente la ragazza per metterla in guardia", "Affrontare Jallow e minacciarlo di una denuncia", "Gestire la situazione da soli, per non esporre la scuola", "Informare la dirigenza e attivare la rete"]],
+    ["Che cosa insegna il caso di Jallow sull'attivazione della rete?", ["Una volta attivata, la rete risolve la situazione da sola", "Attivare la rete non basta: servono continuità e coordinamento", "La rete va attivata solo dopo una denuncia della vittima", "Il compito del docente finisce quando avvisa la dirigenza"]]
+  ] },
+  5: { titolo: "Modulo 5", domande: [
+    ["Quali sono le tre aree di stress dei docenti individuate dallo studio di Zagni e colleghi (2025)?", ["Studenti, famiglie e colleghi", "Scuola e classe, burocrazia, relazioni", "Stipendio, carriera e trasferimenti", "Tecnologie, orari e spazi della scuola"]],
+    ["Che cosa dice lo studio sulla natura dello stress dei docenti?", ["Dipende soprattutto da un'unica fonte, cioè il carico di lavoro", "È un problema individuale, legato al carattere di ciascuno", "Riguarda soprattutto i docenti con meno anni di esperienza", "È cumulativo: nasce da più fonti che si sommano tra loro"]],
+    ["Quali fattori protettivi individua lo studio?", ["Cura di sé, regolazione emotiva, problem solving, ottimismo", "Ridurre al minimo i rapporti con i colleghi e con la dirigenza", "Concentrarsi solo sul programma, senza farsi coinvolgere", "Lavorare più ore per restare sempre al passo con gli impegni"]],
+    ["Che cosa significa \"presenza\" del docente nel modulo?", ["Essere fisicamente in aula per tutta la durata della lezione", "Restare calmi e sorridenti qualunque cosa accada in classe", "Accorgersi del proprio stato e scegliere come entrare in relazione", "Non lasciar trasparire nessuna emozione davanti ai corsisti"]],
+    ["Che cos'è la reattività?", ["Rispondere in modo rapido e automatico, poco consapevole", "Qualsiasi reazione emotiva del docente durante la lezione", "La capacità di rispondere in fretta alle domande dei corsisti", "Un altro modo, più tecnico, di chiamare la presenza"]],
+    ["Nell'approccio EMBER, che cos'è la presenza del docente?", ["Una qualità innata, che alcune persone hanno e altre no", "Un tratto stabile della personalità, che cambia poco", "Una competenza professionale, che si può allenare", "Una conseguenza automatica degli anni di insegnamento"]],
+    ["Tra le cinque qualità della presenza educativa, che cosa significa \"accettazione\"?", ["Accettare ogni comportamento dei corsisti, senza limiti", "Riconoscere ciò che accade senza cambiarlo subito", "Rassegnarsi alle condizioni di lavoro che non cambiano", "Approvare sempre le scelte di colleghi e dirigenza"]],
+    ["Che cosa accade nel ciclo quando prevale la reattività?", ["Si salta dal passo Rispondo al passo Collego", "Ci si ferma al passo Mi accorgo di me", "Si ripete più volte il passo Osservo", "Si salta dal passo Osservo al passo Rispondo"]],
+    ["Secondo il modulo, quali aspetti del lavoro richiedono soprattutto risposte dell'istituzione?", ["Carico di lavoro, burocrazia e supporto", "Accorgersi del proprio stato emotivo in aula", "Il modo di entrare in relazione con i corsisti", "La scelta delle pause durante la lezione"]],
+    ["Qual è il paradosso del lavoro di cura educativa descritto nel modulo?", ["I corsisti chiedono attenzione, ma raramente la accettano davvero", "Ai docenti si chiede poco, ma il lavoro con gli adulti resta faticoso", "Ai docenti si chiede di accogliere e contenere, ma per loro c'è poco spazio", "La scuola offre molta formazione, ma i docenti non hanno tempo per seguirla"]],
+    ["Se lo stress dei docenti è cumulativo, quale risposta propone il modulo?", ["Solo individuale: ciascuno deve imparare a gestire il proprio stress", "Solo organizzativa: tutto dipende da come lavora la scuola", "Nessuna risposta specifica, perché lo stress fa parte del lavoro", "Una risposta che sia insieme individuale e istituzionale"]],
+    ["Quali richieste specifiche aggiunge il contesto CPIA al lavoro del docente?", ["Programmi più lunghi e un numero maggiore di verifiche scritte", "Classi poco numerose ma con orari molto ridotti", "Storie migratorie, frequenza discontinua, classi eterogenee", "Rapporti frequenti con le famiglie dei corsisti minorenni"]],
+    ["Quale di queste è una delle direzioni dell'attenzione del docente presente?", ["Quanto manca alla fine del programma e alle verifiche", "Come il mio stato influenza lo studente, e il suo me", "Quali corsisti hanno i voti più bassi della classe", "Che cosa penseranno di me i colleghi e la dirigenza"]],
+    ["Che cosa significa la qualità \"non dare per scontato il significato di un comportamento\"?", ["Restare curiosi e aperti invece di concludere in fretta", "Non occuparsi del significato dei comportamenti in classe", "Chiedere sempre al corsista di spiegare il proprio comportamento", "Aspettare il parere di uno specialista prima di agire"]],
+    ["Prima ancora delle metodologie, qual è il primo strumento che il docente porta in classe?", ["Il libro di testo adottato", "Il registro e la programmazione", "Le tecnologie digitali", "Se stesso o se stessa"]]
+  ] },
+  6: { titolo: "Modulo 6", domande: [
+    ["Durante un conflitto in classe il docente nota di avere il respiro corto e l'impulso di alzare la voce. In quale passo del ciclo si trova?", ["Osservo", "Rispondo", "Mi accorgo di me", "Collego"]],
+    ["Dopo la lezione il docente parla della situazione con il referente. Quale passo del ciclo sta svolgendo?", ["Collego", "Mi regolo", "Osservo", "Rispondo"]],
+    ["Quali elementi entrano in gioco in ogni situazione educativa, secondo il modulo?", ["Soprattutto il comportamento dello studente e le sue conseguenze", "Il programma, la valutazione e le regole di classe", "Lo stato dello studente e la sua storia familiare", "Stato del docente e dello studente, comportamento, contesto, significato"]],
+    ["Nel laboratorio del caso, quale di queste frasi descrive un fatto del passo \"Osservo\"?", ["\"Voleva mettermi alla prova davanti agli altri\"", "\"Ha chiuso il quaderno ed è uscito dall'aula\"", "\"Era arrabbiato con me per il voto della verifica\"", "\"Non sopporta le regole e chi gliele ricorda\""]],
+    ["Quante letture possibili di un comportamento chiede di formulare il laboratorio?", ["Una sola, la più probabile", "Nessuna: ci si ferma ai fatti", "Quella del consiglio di classe", "Almeno due o tre diverse"]],
+    ["Perché formulare più letture dello stesso comportamento?", ["Perché dietro lo stesso comportamento possono esserci bisogni diversi", "Per scegliere quella che giustifica un provvedimento disciplinare", "Per arrivare, confrontandole, a una diagnosi più precisa", "Perché lo richiede il regolamento interno della scuola"]],
+    ["Nella scala dell'energia, che cosa indica il livello 3 (verde, batteria a metà)?", ["Stanco/a: poca energia, difficoltà a stare attenti", "Lento/a: energia bassa, serve tempo per partire", "Pronto/a: energia giusta per imparare", "Veloce: molta energia, un po' di agitazione"]],
+    ["Un corsista indica spesso il livello 1 o 5 della scala dell'energia. Che cosa suggerisce il modulo?", ["Segnalarlo subito alla dirigenza e ai servizi del territorio", "Un colloquio privato, con discrezione", "Chiedergli davanti alla classe perché si sente così", "Annotare il suo livello per nome ogni giorno"]],
+    ["Nel passo \"Rispondo\" del laboratorio, che cosa si costruisce?", ["Un elenco di sanzioni possibili, dalla più lieve alla più grave", "Una lettera alla famiglia o alla comunità di accoglienza", "Che cosa direi o farei nei primi 30 secondi", "Una relazione scritta per il consiglio di classe"]],
+    ["Che cos'è una \"classe consapevole\"?", ["Una classe che riconosce ciò che accade e si ferma prima di reagire", "Una classe sempre calma, silenziosa e attenta alla lezione", "Una classe che svolge ogni giorno pratiche di rilassamento", "Una classe in cui, grazie alle regole, non ci sono conflitti"]],
+    ["Come sono raggruppati i sei moduli del percorso?", ["Ascoltare, Valutare, Intervenire", "Teoria, Pratica, Verifica", "Corpo, Mente, Ambiente", "Capire, Agire, Sostenere"]],
+    ["Come si usa la scala dell'energia (\"Come arrivi oggi?\")?", ["Ogni corsista indica il proprio livello e spiega il perché alla classe", "Ognuno indica il livello in silenzio, anche il docente, senza nomi", "Il docente registra i livelli per nome, per seguire ogni corsista", "Serve al docente per valutare la partecipazione di ciascuno"]],
+    ["Tra le strategie per la classe, che cosa si può lasciar scegliere ai corsisti?", ["Se seguire o no la lezione prevista per quel giorno", "Quali argomenti del programma togliere durante l'anno", "Quale voto dare alla propria verifica scritta", "Dove sedersi, con chi lavorare, quale compito fare prima"]],
+    ["Come vanno proposte le pause brevi di movimento in classe?", ["Obbligatorie per tutti, ogni ora", "Solo a chi mostra agitazione", "Sempre facoltative per i corsisti", "Solo all'inizio della giornata"]],
+    ["Secondo la chiusura del percorso, a che cosa serve l'approccio EMBER in classe?", ["Ad accogliere anche chi porta con sé esperienze difficili", "A trattare il trauma dei corsisti direttamente in aula", "A sostituire il lavoro dei servizi sanitari del territorio", "A riconoscere chi ha bisogno di una diagnosi clinica"]]
+  ] },
+  // Test sull'intero corso al follow-up T2: 30 domande NUOVE, 5 per modulo, in ordine
+  // (1-5 modulo 1, 6-10 modulo 2, ... 26-30 modulo 6). Salvato a parte come KF.
+  f: { titolo: "Intero corso", domande: [
+    ["Quando un'attività è enattiva, secondo il percorso?", ["Quando il corpo è coinvolto in modo funzionale nel compito", "Quando si svolge all'aperto o in uno spazio diverso dall'aula", "Quando i corsisti stanno in piedi e si muovono per la stanza", "Quando si usano strumenti digitali interattivi durante la lezione"]],
+    ["Quali sono le tre funzioni del corpo presentate nel percorso?", ["Vedere, udire e toccare", "Percepire, comunicare, regolare", "Nutrirsi, riposare e muoversi", "Pensare, ricordare e parlare"]],
+    ["Che cos'è l'apprendimento autoregolato?", ["La capacità di calmarsi da soli quando si è agitati prima di una prova", "La capacità di trattenere gli impulsi indesiderati durante la lezione", "Diventare padroni del proprio apprendimento: obiettivi, strategie, verifica", "L'abitudine di regolare il respiro durante lo studio individuale"]],
+    ["Che cosa dice il percorso sulla progettazione dell'ambiente di classe?", ["È il modo più faticoso di regolare, perché richiede molto tempo", "Con gli adulti serve poco, perché sanno già regolarsi da soli", "Conta soprattutto dopo che un problema si è già presentato", "Prima si interviene sull'ambiente, meno sforzo serve"]],
+    ["Che cosa è emerso dalle grandi repliche sulla \"deplezione dell'ego\" (la volontà come serbatoio che si svuota)?", ["Hanno confermato l'effetto in quasi tutti i laboratori coinvolti", "Non hanno confermato l'effetto nella maggior parte dei laboratori", "Hanno mostrato che l'effetto riguarda solo i bambini e gli adolescenti", "Hanno dimostrato che la volontà non si affatica mai, in nessun caso"]],
+    ["Come definisce il DSM-5 un evento traumatico?", ["Qualsiasi esperienza dolorosa che una persona ricorda con sofferenza", "Esposizione a morte, grave ferita o violenza sessuale, reali o minacciate", "Ogni separazione prolungata e non scelta dalla propria famiglia", "Un lungo periodo di difficoltà economiche e di precarietà lavorativa"]],
+    ["Che cos'è la depressione, secondo il percorso?", ["Una tristezza passeggera che dura in genere qualche giorno", "Una reazione normale e attesa all'esperienza della migrazione", "Un disturbo dell'umore che dura almeno due settimane", "Un altro nome per la stanchezza dovuta al lavoro e allo studio"]],
+    ["Come funziona la risposta dell'organismo allo stress?", ["Con un unico sistema, molto rapido, che si spegne in pochi secondi", "Con lo spegnimento immediato di tutte le funzioni del corpo", "Solo attraverso il cortisolo, che agisce in modo lento", "Con un sistema rapido e uno più lento e duraturo"]],
+    ["Un corsista racconta spontaneamente un'esperienza dolorosa. Che cosa suggerisce il percorso?", ["Ascoltare senza chiedere dettagli e riportare l'attenzione al presente", "Fare domande precise, per capire bene che cosa è accaduto", "Cambiare subito argomento, per non farlo stare peggio", "Invitarlo a scrivere il racconto a casa, per elaborarlo meglio"]],
+    ["Quali risorse il percorso indica accanto ai fattori di rischio?", ["Soprattutto i farmaci prescritti dal medico di base", "Rete familiare e comunitaria, la lingua, una classe accogliente", "L'isolamento, che protegge la persona da nuovi pericoli", "La possibilità di tornare al più presto nel Paese di origine"]],
+    ["Come intende il comportamento l'approccio EMBER?", ["Come una scelta individuale, di cui lo studente è il solo responsabile", "Come il risultato dell'educazione ricevuta in famiglia da bambino", "Come l'espressione di un'interazione tra corpo, mente, storia e ambiente", "Come un tratto stabile del carattere, difficile da modificare"]],
+    ["Che cosa può comunicare un comportamento difficile in classe?", ["Un bisogno: una pausa, un'allerta, una difficoltà, una protezione", "Una sfida all'autorità del docente, da affrontare con fermezza", "Una mancanza di rispetto verso il docente e verso i compagni", "Niente di utile per la didattica, perché riguarda la vita privata"]],
+    ["Una situazione con un corsista ti pesa molto, anche se i segnali non sembrano gravi. Che cosa dice il percorso?", ["Meglio aspettare che la situazione peggiori prima di parlarne con altri", "Significa che non si è adatti a lavorare con persone vulnerabili", "Va risolta in classe, senza coinvolgere colleghi o dirigenza", "È un buon motivo per condividerla con il/la referente o la dirigenza"]],
+    ["Che cosa significa \"regolarsi quando serve\"?", ["Eliminare ogni disagio appena compare, prima che cresca", "Modulare la risposta secondo il bisogno e il contesto", "Usare ogni volta la stessa tecnica, per renderla automatica", "Regolarsi soprattutto fuori dall'orario di lavoro, nel tempo libero"]],
+    ["Qual è il compito del docente come \"anello della rete\"?", ["Risolvere da solo la situazione, per non pesare sui servizi", "Raccogliere prove sulla situazione da consegnare alle autorità", "Far sì che il segnale non resti invisibile e arrivi a chi può aiutare", "Sostituirsi ai servizi quando i tempi di risposta sono lunghi"]],
+    ["Che cosa dice il percorso sul ciclo della violenza di Walker?", ["Tutte le relazioni violente seguono con regolarità le sue tre fasi", "Se il ciclo non si riconosce, un segnale può non essere preso sul serio", "Descrive solo la violenza fisica, non quella psicologica o economica", "È un modello utile, ma non tutte le relazioni seguono quelle fasi"]],
+    ["Quale di questi può essere un effetto della violenza che emerge anche in classe?", ["Difficoltà di concentrazione e disturbi del sonno riferiti", "Un miglioramento improvviso dei risultati scolastici", "Un maggiore desiderio di parlare in pubblico", "Un maggiore interesse per le attività di gruppo"]],
+    ["Quale segnale osservabile in classe può far pensare a una situazione di controllo del partner, pur senza dimostrarla?", ["Una corsista arriva in ritardo una volta, senza avvisare nessuno", "Una corsista dimentica il quaderno e il libro per due lezioni", "Una persona la accompagna sempre e lei fatica a parlare liberamente", "Una corsista chiede di cambiare posto per stare vicino alla finestra"]],
+    ["Ascoltando una storia di violenza, il docente sente l'urgenza di intervenire o il desiderio di \"salvare\". Che cosa dice il percorso?", ["Sono segnali di scarsa professionalità da nascondere", "Sono reazioni comprensibili, da riconoscere prima di rispondere", "Sono utili: conviene agire subito, finché sono forti", "Indicano che il docente è troppo coinvolto e deve farsi da parte"]],
+    ["Perché il CPIA può essere un luogo di intercettazione precoce della violenza?", ["Perché le persone si incontrano con continuità e nel tempo", "Perché i docenti del CPIA hanno una formazione clinica specifica", "Perché il CPIA ha il compito di svolgere indagini sulle famiglie", "Perché le corsiste sono tenute a parlarne con i docenti"]],
+    ["Un docente presente può essere arrabbiato o stanco?", ["No: presenza significa restare sempre calmi e sereni", "No: se è arrabbiato deve uscire dall'aula finché non passa", "Sì: conta accorgersene e scegliere come rispondere", "Sì, ma deve nasconderlo ai corsisti con ogni mezzo"]],
+    ["Secondo il percorso, essere presenti nel momento aumenta...", ["Il rischio di farsi travolgere dalle emozioni", "La possibilità di scegliere come rispondere", "Il bisogno di controllare ogni momento della lezione", "La tendenza a reagire in modo automatico"]],
+    ["Che cosa accade alla relazione educativa se chi aiuta è cronicamente sovraccarico?", ["Migliora, perché il docente diventa più esperto e più rapido", "Non cambia, perché la relazione dipende solo dai corsisti", "Cambia solo nelle classi più numerose e più difficili", "Ne risente anche la relazione con i corsisti e con la classe"]],
+    ["Su che cosa influisce la qualità della presenza del docente?", ["Sul clima, sulla relazione e sulle possibilità di apprendimento", "Solo sulla disciplina e sul rispetto delle regole di classe", "Solo sui risultati delle verifiche scritte di fine periodo", "Su nulla di misurabile, perché è una dimensione privata"]],
+    ["Quale di questi atteggiamenti fa parte delle qualità della presenza educativa?", ["Seguire il programma senza deviazioni, qualunque cosa accada", "Rispondere subito a ogni provocazione, per mostrare sicurezza", "Interpretare in fretta i comportamenti, per non perdere tempo", "Adattarsi alle condizioni reali della classe in quel momento"]],
+    ["Nel passo \"Rispondo\" del laboratorio del caso, da quale domanda si parte?", ["Qual è il mio obiettivo educativo, qui e ora?", "Chi ha la colpa di ciò che è successo in aula?", "Quale sanzione prevede il regolamento d'istituto?", "Come posso evitare di riparlarne con lui?"]],
+    ["Perché la scala dell'energia usa batterie e colori invece di volti?", ["Perché i volti sono più difficili da disegnare e da stampare", "Perché le batterie piacciono di più agli adulti che ai ragazzi", "Perché i colori si ricordano più facilmente dei numeri", "Perché i volti si leggono in modo diverso nelle culture"]],
+    ["A che cosa serve che il docente dica ad alta voce \"Mi fermo un momento prima di rispondere\"?", ["A guadagnare tempo per decidere quale sanzione applicare", "A mostrare come si crea uno spazio prima di reagire", "A far capire che la domanda non era pertinente alla lezione", "A chiudere la discussione senza dover rispondere subito"]],
+    ["Un docente dice di non avere tempo per nuove attività. Che cosa risponde l'approccio EMBER?", ["Che bisogna togliere tempo al programma per fare spazio alle pratiche", "Che le attività vanno svolte fuori dall'orario, in incontri dedicati", "Che si possono ripensare inizio, transizioni e chiusura", "Che il percorso non è adatto a chi lavora con classi numerose"]],
+    ["Che cosa serve, secondo il percorso, prima di proporre ai corsisti le pratiche del repertorio?", ["Che il docente le abbia sperimentate su di sé in modo continuativo", "Un permesso scritto delle famiglie o della comunità di accoglienza", "Una certificazione ufficiale come istruttore di mindfulness", "Niente di particolare: si possono proporre fin dal primo giorno"]]
+  ] }
+};
+const LETTERE = ["A","B","C","D"];
+const ISTR_CONOSCENZA = "Queste domande riguardano i contenuti del modulo. Servono a capire quanto il corso riesce a trasmetterli, <b>non a valutare te</b>. Scegli la risposta che ritieni corretta, senza consultare materiali o colleghi.";
+Object.entries(CONOSCENZA).forEach(([m, t]) => {
+  STRUMENTI["k" + m] = { titolo: "Test di conoscenza – " + t.titolo, istr: ISTR_CONOSCENZA,
+    items: t.domande.map(([testo, opz], i) => ["k" + m + "_" + String(i + 1).padStart(2, "0"), testo, opz]) };
+});
+
+// Domande a scelta (anagrafica, verifica della contaminazione, lampo)
+const ANAGRAFICA = [
+  { id:"gender", testo:"Qual è il tuo genere?", opz:["Maschile","Femminile","Non binario","Preferisco non rispondere"], facoltativa:true },
+  { id:"age", testo:"Quanti anni hai?", numero:{min:20,max:80} },
+  { id:"expcpia", testo:"Anni di esperienza al CPIA di Salerno", opz:["Meno di 1 anno","Da 1 a 5 anni","Da 6 a 10 anni","Oltre 10 anni"] },
+  { id:"expother", testo:"Anni di esperienza in altre scuole", opz:["Nessuna","Meno di 1 anno","Da 1 a 5 anni","Da 6 a 10 anni","Oltre 10 anni"] },
+  { id:"expmind", testo:"Hai già partecipato a corsi o attività su mindfulness, autoregolazione, tecniche di rilassamento o pratiche mente-corpo?", opz:["Sì","No","Non sono sicuro/a"] },
+  { id:"area", testo:"Qual è il tuo ambito disciplinare di insegnamento?", opz:["Ambito Linguistico-Umanistico","Ambito Scientifico e Tecnologico","Ambito Artistico e Motorio","Ambito Sostegno alla Disabilità"] },
+  { id:"worktime", testo:"In quale fascia oraria svolgi prevalentemente il tuo lavoro?", opz:["Antimeridiano","Pomeridiano/serale","Entrambe"] },
+  { id:"partime", testo:"Qual è la tua attuale posizione lavorativa?", opz:["Precario/a part-time","Precario/a full-time","A tempo indeterminato full-time","A tempo indeterminato part-time"] }
+];
+const CONTAMINAZIONE = [
+  { id:"contam", testo:"Durante il periodo dello studio hai svolto per conto tuo pratiche di respirazione, rilassamento o mindfulness, al di fuori del corso?", opz:["Sì","No"] },
+  { id:"contam_freq", testo:"Se sì, con quale frequenza?", opz:["Meno di una volta a settimana","1-2 volte a settimana","3-5 volte a settimana","Quasi ogni giorno"], seSi:"contam" }
+];
+const LAMPO_PROVA = [
+  { id:"lprova", testo:"Nell'ultima settimana hai provato in classe qualcosa di quanto visto nel corso?", opz:["Sì","No"] }
+];
+
+const BRACCI = [["EXP","Pratica (EXP)"],["CTR","Riflessione scritta (CTR)"]];
+
+const CONSENSO = "Ho letto e firmato il consenso informato allo studio EMBER. So che la partecipazione è volontaria, che posso interrompere in qualsiasi momento e che le mie risposte sono collegate solo al mio codice, non al mio nome.";
+
+/** Che cosa contiene ogni momento di rilevazione. */
+function descriviMomento(m) {
+  if (m === "T0") return { nome:"Questionario iniziale", durata:"circa 6 minuti", consenso:true, doppioCodice:true, braccio:false, anagrafica:true, blocchi:["pss","maia"] };
+  if (m === "T1") return { nome:"Questionario finale", durata:"circa 10 minuti", braccio:true, blocchi:["pss","maia","k6"] };
+  if (m === "T2") return { nome:"Questionario di follow-up", durata:"circa 15 minuti", braccio:true, blocchi:["pss","maia","kf"], contaminazione:true };
+  const k = m.match(/^K([1-5])$/);
+  if (k) return { nome:`Test di conoscenza – modulo ${k[1]}`, durata:"circa 6 minuti", braccio:true, blocchi:["k" + k[1]] };
+  const s = m.match(/^S(\d{1,2})-(pre|post)$/);
+  if (s && Number(s[1]) >= 1 && Number(s[1]) <= NUMERO_INCONTRI) {
+    const post = s[2] === "post";
+    const lampo = post && LAMPO_A_FINE_SESSIONE;
+    return { nome:`Incontro ${s[1]} – ${post ? "dopo" : "prima di"} l'attività`, durata: lampo ? "circa 3 minuti" : "meno di un minuto",
+      braccio:true, sessione:true, blocchi: lampo ? ["dt","lampo_maia"] : ["dt"], lampo };
+  }
+  return null;
+}
+
+/* ==================================================================
+   DA QUI IN POI: funzionamento dell'app (di solito non serve toccarlo)
+   ================================================================== */
+
+const params = new URLSearchParams(location.search);
+const TEST = params.get("test") === "1";
+const MESI = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
+const K_RICORDA = "ember-ricorda", K_ATTESA = "ember-in-attesa";
+const app = document.getElementById("app");
+let S = null; // stato della compilazione
+
+const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const leggi = (k, def) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } };
+const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const togli = k => { try { localStorage.removeItem(k); } catch {} };
+const nuovoId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12));
+
+function codiceValido(g, m, a) {
+  const d = new Date(a, m - 1, g);
+  return a >= 1900 && d.getFullYear() === a && d.getMonth() === m - 1 && d.getDate() === g && d <= new Date();
+}
+const formatta = (g, m, a) => String(g).padStart(2, "0") + "/" + String(m).padStart(2, "0") + "/" + a;
+const leggibile = c => { const [g, m, a] = c.split("/").map(Number); return `${g} ${MESI[m - 1]} ${a}`; };
+
+/* ---------- avvio ---------- */
+function avvia() {
+  if (TEST) document.getElementById("banner-test").hidden = false;
+  inviaInAttesa();
+  if (params.get("link") === "1") return mostraLink();
+  const m = (params.get("m") || "").trim();
+  if (m === "materiali") return mostraMateriali();
+  const desc = descriviMomento(m);
+  if (!desc) return mostraMenu(m);
+  S = ripristina(m) || { momento:m, passo:0, risposte:{}, codice:"", braccio:"", inizio:Date.now(), id:nuovoId() };
+  S.desc = desc;
+  S.passi = costruisciPassi(desc);
+  mostra();
+}
+
+function costruisciPassi(d) {
+  const p = [{ tipo:"intro" }];
+  if (d.consenso) p.push({ tipo:"consenso" });
+  p.push({ tipo:"codice" });
+  if (d.braccio) p.push({ tipo:"braccio" });
+  if (d.anagrafica) p.push({ tipo:"form", domande:ANAGRAFICA, titolo:"Qualche informazione su di te" });
+  d.blocchi.forEach(b => STRUMENTI[b].items.forEach(([id, testo, opz], i) =>
+    p.push({ tipo:"item", blocco:b, id, testo, opz, n:i + 1, tot:STRUMENTI[b].items.length })));
+  if (d.lampo) p.push({ tipo:"form", domande:LAMPO_PROVA, titolo:"Un'ultima domanda" });
+  if (d.contaminazione) p.push({ tipo:"form", domande:CONTAMINAZIONE, titolo:"Un'ultima domanda" });
+  p.push({ tipo:"invio" });
+  return p;
+}
+
+/* ---------- bozza (sopravvive al ricaricamento della pagina) ---------- */
+function salvaBozza() {
+  try { sessionStorage.setItem("ember-bozza:" + S.momento, JSON.stringify({ momento:S.momento, passo:S.passo, risposte:S.risposte, codice:S.codice, braccio:S.braccio, inizio:S.inizio, id:S.id, ricorda:S.ricorda })); } catch {}
+}
+function ripristina(m) {
+  try { const b = JSON.parse(sessionStorage.getItem("ember-bozza:" + m) || "null"); return b && b.momento === m ? b : null; } catch { return null; }
+}
+function cancellaBozza() { try { sessionStorage.removeItem("ember-bozza:" + S.momento); } catch {} }
+
+/* ---------- disegno delle schermate ---------- */
+function cornice(html, { indietro = true } = {}) {
+  const totItem = S.passi.length - 1;
+  const perc = Math.round((S.passo / totItem) * 100);
+  app.innerHTML = `
+    <div class="top">
+      ${indietro && S.passo > 0 ? `<button class="indietro" id="b-indietro" aria-label="Torna indietro">‹ Indietro</button>` : ""}
+      <div class="titolo">EMBER · ${esc(S.desc.nome)}</div>
+    </div>
+    <div class="barra" role="progressbar" aria-valuenow="${perc}" aria-valuemin="0" aria-valuemax="100"><div style="width:${perc}%"></div></div>
+    <div class="card">${html}</div>`;
+  const b = document.getElementById("b-indietro");
+  if (b) b.onclick = () => vai(-1);
+  window.scrollTo(0, 0);
+}
+
+function vai(delta) {
+  S.passo = Math.max(0, Math.min(S.passi.length - 1, S.passo + delta));
+  salvaBozza();
+  mostra();
+}
+
+function mostra() {
+  const p = S.passi[S.passo];
+  ({ intro:schermataIntro, consenso:schermataConsenso, codice:schermataCodice, braccio:schermataBraccio, form:schermataForm, item:schermataItem, invio:schermataInvio })[p.tipo](p);
+}
+
+function schermataIntro() {
+  cornice(`
+    <h1>${esc(S.desc.nome)}</h1>
+    <p>Tempo richiesto: <b>${esc(S.desc.durata)}</b>.</p>
+    <p>Non ci sono risposte giuste o sbagliate: rispondi pensando a te. Le risposte sono collegate solo al tuo codice personale, mai al tuo nome.</p>
+    ${S.desc.sessione ? `<p class="muted small">Rispondi subito, prima di parlare con altri.</p>` : ""}
+    <button class="button" id="b-via">Inizia</button>`, { indietro:false });
+  document.getElementById("b-via").onclick = () => vai(1);
+}
+
+function schermataConsenso() {
+  cornice(`
+    <h2>Consenso</h2>
+    <label class="check"><input type="checkbox" id="c-cons" ${S.risposte.consenso ? "checked" : ""}> <span>${esc(CONSENSO)}</span></label>
+    <div class="errore" id="err">Per continuare spunta la casella.</div>
+    <button class="button" id="b-avanti">Continua</button>`);
+  document.getElementById("b-avanti").onclick = () => {
+    if (!document.getElementById("c-cons").checked) return document.getElementById("err").classList.add("on");
+    S.risposte.consenso = "sì"; vai(1);
+  };
+}
+
+function selettoreData(pref) {
+  const anno = new Date().getFullYear();
+  let giorni = `<option value="">Giorno</option>`, mesi = `<option value="">Mese</option>`, anni = `<option value="">Anno</option>`;
+  for (let g = 1; g <= 31; g++) giorni += `<option value="${g}">${g}</option>`;
+  MESI.forEach((m, i) => mesi += `<option value="${i + 1}">${m}</option>`);
+  for (let a = anno; a >= 1920; a--) anni += `<option value="${a}">${a}</option>`;
+  return `<div class="data">
+    <select id="${pref}-g" aria-label="Giorno">${giorni}</select>
+    <select id="${pref}-m" aria-label="Mese">${mesi}</select>
+    <select id="${pref}-a" aria-label="Anno">${anni}</select></div>`;
+}
+function leggiData(pref) {
+  const g = Number(document.getElementById(pref + "-g").value), m = Number(document.getElementById(pref + "-m").value), a = Number(document.getElementById(pref + "-a").value);
+  return g && m && a && codiceValido(g, m, a) ? formatta(g, m, a) : null;
+}
+
+function schermataCodice() {
+  const ricordato = leggi(K_RICORDA, null);
+  if (ricordato && ricordato.codice && !S.ignoraRicordato) {
+    cornice(`
+      <h2>Il tuo codice personale</h2>
+      <p>Su questo telefono è memorizzato questo codice:</p>
+      <div class="codice-box">${esc(leggibile(ricordato.codice))}</div>
+      <button class="button" id="b-si">È il mio, continua</button>
+      <button class="button sec" id="b-no">Non è il mio codice</button>
+      <button class="button sec" id="b-dimentica">Cancella il codice da questo telefono</button>`);
+    document.getElementById("b-si").onclick = () => {
+      S.codice = ricordato.codice; S.ricorda = true;
+      if (ricordato.braccio && !S.braccio) S.braccio = ricordato.braccio;
+      vai(1);
+    };
+    document.getElementById("b-no").onclick = () => { S.ignoraRicordato = true; schermataCodice(); };
+    document.getElementById("b-dimentica").onclick = () => { togli(K_RICORDA); S.ignoraRicordato = true; schermataCodice(); };
+    return;
+  }
+  const doppio = S.desc.doppioCodice;
+  cornice(`
+    <h2>Il tuo codice personale</h2>
+    ${doppio
+      ? `<p>Scegli una persona cara (un familiare o un amico) e inserisci la <b>sua data di nascita</b>. Sarà il tuo codice per tutti i questionari: scegli una data che ricorderai facilmente.</p>
+         <p><b>Attenzione: non inserire la tua data di nascita.</b></p>`
+      : `<p>Inserisci la data di nascita della persona cara che hai scelto nel primo questionario.</p>`}
+    <div class="field"><div class="lab">Data di nascita della persona cara</div>${selettoreData("d1")}</div>
+    ${doppio ? `<div class="field"><div class="lab">Inseriscila di nuovo per conferma</div>${selettoreData("d2")}</div>` : ""}
+    <label class="check"><input type="checkbox" id="c-ric" ${S.ricorda ? "checked" : ""}> <span>Ricorda il codice su questo telefono<br><span class="muted small">Non spuntare se il telefono è usato anche da altre persone.</span></span></label>
+    <div class="errore" id="err"></div>
+    <button class="button" id="b-avanti">Continua</button>`);
+  if (S.codice && !doppio) { const [g, m, a] = S.codice.split("/").map(Number); ["g","m","a"].forEach((k, i) => document.getElementById("d1-" + k).value = [g, m, a][i]); }
+  document.getElementById("b-avanti").onclick = () => {
+    const err = document.getElementById("err");
+    const c1 = leggiData("d1");
+    if (!c1) { err.textContent = "Scegli giorno, mese e anno di una data esistente."; return err.classList.add("on"); }
+    if (doppio && leggiData("d2") !== c1) { err.textContent = "Le due date non coincidono. Controllale."; return err.classList.add("on"); }
+    S.codice = c1;
+    S.ricorda = document.getElementById("c-ric").checked;
+    if (S.ricorda) scrivi(K_RICORDA, { codice:c1, braccio:(leggi(K_RICORDA, {}) || {}).codice === c1 ? (leggi(K_RICORDA, {}).braccio || "") : "" });
+    else togli(K_RICORDA);
+    const r = leggi(K_RICORDA, null);
+    if (r && r.braccio && !S.braccio) S.braccio = r.braccio;
+    vai(1);
+  };
+}
+
+function schermataBraccio() {
+  cornice(`
+    <h2>La tua attività di chiusura</h2>
+    <p>Quale attività svolgi alla fine degli incontri?</p>
+    <div class="opzioni">${BRACCI.map(([v, t]) => `<button class="opz ${S.braccio === v ? "sel" : ""}" data-v="${v}">${esc(t)}</button>`).join("")}</div>`);
+  app.querySelectorAll(".opz").forEach(b => b.onclick = () => {
+    S.braccio = b.dataset.v;
+    if (S.ricorda) scrivi(K_RICORDA, { codice:S.codice, braccio:S.braccio });
+    b.classList.add("sel");
+    setTimeout(() => vai(1), 180);
+  });
+}
+
+function schermataForm(p) {
+  const html = p.domande.map(d => {
+    if (d.numero) return `<div class="field"><label for="f-${d.id}">${esc(d.testo)}</label>
+      <input type="number" inputmode="numeric" id="f-${d.id}" min="${d.numero.min}" max="${d.numero.max}" value="${S.risposte[d.id] ?? ""}"></div>`;
+    return `<fieldset class="field" style="border:0;padding:0;margin:0 0 18px" id="fs-${d.id}" ${d.seSi && S.risposte[d.seSi] !== "Sì" ? "hidden" : ""}>
+      <legend class="lab" style="font-weight:800;margin-bottom:8px">${esc(d.testo)}${d.facoltativa ? ` <span class="muted small">(facoltativa)</span>` : ""}</legend>
+      ${d.opz.map(o => `<label class="radio"><input type="radio" name="f-${d.id}" value="${esc(o)}" ${S.risposte[d.id] === o ? "checked" : ""}> ${esc(o)}</label>`).join("")}
+    </fieldset>`;
+  }).join("");
+  cornice(`<h2>${esc(p.titolo)}</h2>${html}<div class="errore" id="err"></div><button class="button" id="b-avanti">Continua</button>`);
+  // domande condizionate ("Se sì...")
+  p.domande.filter(d => d.seSi).forEach(d => app.querySelectorAll(`input[name="f-${d.seSi}"]`).forEach(r => r.onchange = () => {
+    document.getElementById("fs-" + d.id).hidden = r.value !== "Sì" || !r.checked;
+  }));
+  document.getElementById("b-avanti").onclick = () => {
+    const err = document.getElementById("err"); const nuove = {};
+    for (const d of p.domande) {
+      if (d.seSi && nuove[d.seSi] !== "Sì") { nuove[d.id] = ""; continue; }
+      if (d.numero) {
+        const v = Number(document.getElementById("f-" + d.id).value);
+        if (!Number.isInteger(v) || v < d.numero.min || v > d.numero.max) { err.textContent = `Controlla: "${d.testo}" (numero tra ${d.numero.min} e ${d.numero.max}).`; return err.classList.add("on"); }
+        nuove[d.id] = v;
+      } else {
+        const sel = app.querySelector(`input[name="f-${d.id}"]:checked`);
+        if (!sel && !d.facoltativa) { err.textContent = `Rispondi a: "${d.testo}"`; return err.classList.add("on"); }
+        nuove[d.id] = sel ? sel.value : "";
+      }
+    }
+    Object.assign(S.risposte, nuove); vai(1);
+  };
+}
+
+function schermataItem(p) {
+  const str = STRUMENTI[p.blocco];
+  const scala = p.opz ? p.opz.map((t, i) => [LETTERE[i], t]) : SCALE[str.scala];
+  const val = S.risposte[p.id];
+  cornice(`
+    <div class="muted small" style="font-weight:800">${esc(str.titolo)}${p.tot > 1 ? ` · ${p.n} di ${p.tot}` : ""}</div>
+    <div class="istruzioni">${str.istr}</div>
+    <div class="item">${esc(p.testo)}</div>
+    <div class="opzioni ${str.termometro ? "termo" : ""}">
+      ${scala.map(([v, t]) => `<button class="opz ${val === v ? "sel" : ""}" data-v="${v}"><span class="n">${v}</span><span>${esc(p.opz ? t : (t.replace(/^\d+\s*(–\s*)?/, "") || ""))}</span></button>`).join("")}
+    </div>`);
+  app.querySelectorAll(".opz").forEach(b => b.onclick = () => {
+    app.querySelectorAll(".opz").forEach(x => x.classList.remove("sel"));
+    b.classList.add("sel");
+    S.risposte[p.id] = p.opz ? b.dataset.v : Number(b.dataset.v);
+    salvaBozza();
+    setTimeout(() => vai(1), 220);
+  });
+}
+
+/** Un record per foglio: i test di T1 (K6) e T2 (KF) vanno a parte, nel foglio "Conoscenza". */
+function costruisciRecord() {
+  const base = () => ({ versione:VERSIONE, codice:S.codice, braccio:S.braccio || "",
+    durata_sec:Math.round((Date.now() - S.inizio) / 1000), test:TEST ? 1 : 0 });
+  const r = Object.assign(base(), { id_invio:S.id, momento:S.momento });
+  // T1 -> test del modulo 6 (K6); T2 -> test sull'intero corso (KF)
+  const sep = S.momento === "T1" ? "6" : S.momento === "T2" ? "f" : null;
+  const kt = sep && Object.assign(base(), { id_invio:S.id + "-k" + sep, momento:"K" + sep.toUpperCase() });
+  const re = sep && new RegExp("^k" + sep + "_");
+  let haTest = false;
+  for (const [k, v] of Object.entries(S.risposte)) {
+    if (k === "consenso") continue;
+    if (re && re.test(k)) { kt[k] = v; haTest = true; } else r[k] = v;
+  }
+  if (S.risposte.consenso) r.consenso = "sì";
+  return haTest ? [r, kt] : [r];
+}
+
+function schermataInvio() {
+  cornice(`
+    <h2>Hai finito</h2>
+    <p>Tocca <b>Invia</b> per consegnare le risposte. Puoi ancora tornare indietro per controllarle.</p>
+    <div class="errore" id="err"></div>
+    <button class="button" id="b-invia">Invia</button>`);
+  const btn = document.getElementById("b-invia");
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = "Invio in corso…";
+    if (!S.inviati) S.inviati = [];
+    let esito = { ok:true };
+    for (const rec of costruisciRecord()) {
+      if (S.inviati.includes(rec.id_invio)) continue;
+      esito = await inviaRecord(rec);
+      if (esito.ok) { S.inviati.push(rec.id_invio); continue; }
+      if (esito.rete) { costruisciRecord().filter(x => !S.inviati.includes(x.id_invio)).forEach(aggiungiInAttesa); return fine(true); }
+      break;
+    }
+    if (esito.ok) return fine(false);
+    btn.disabled = false; btn.textContent = "Riprova";
+    const err = document.getElementById("err"); err.textContent = "Invio non riuscito: " + (esito.error || "errore sconosciuto") + "."; err.classList.add("on");
+  };
+}
+
+function fine(inAttesa) {
+  cancellaBozza();
+  app.innerHTML = `<div class="card" style="margin-top:30px">
+    <h1>Grazie!</h1>
+    ${inAttesa
+      ? `<p>Al momento la connessione non funziona. Le risposte sono salvate su questo telefono e verranno inviate automaticamente la prossima volta che apri questa pagina con internet.</p>
+         <button class="button" id="b-riprova">Riprova ora</button>`
+      : `<div class="ok">Risposte inviate correttamente.</div>`}
+    <p class="muted small" style="margin-top:14px">Il tuo codice: ${esc(leggibile(S.codice))}. Ricordalo per i prossimi questionari.</p>
+  </div>`;
+  const b = document.getElementById("b-riprova");
+  if (b) b.onclick = async () => { b.disabled = true; b.textContent = "Invio…"; const n = await inviaInAttesa(); if (!leggi(K_ATTESA, []).length) fine(false); else { b.disabled = false; b.textContent = "Riprova ora"; } };
+}
+
+/* ---------- invio al foglio Google ---------- */
+async function inviaRecord(record) {
+  if (!/^https:\/\/script\.google\.com\//.test(SAVE_URL)) return { ok:false, error:"indirizzo dello script non ancora inserito nella pagina" };
+  try {
+    const res = await fetch(SAVE_URL, { method:"POST", credentials:"omit", redirect:"follow",
+      headers:{ "Content-Type":"text/plain;charset=utf-8" }, body:JSON.stringify(record) });
+    const r = await res.json();
+    return { ok:Boolean(r && r.ok), error:r && r.error };
+  } catch (e) {
+    return { ok:false, rete:true, error:String(e && e.message || e) };
+  }
+}
+function aggiungiInAttesa(rec) { const a = leggi(K_ATTESA, []); if (!a.some(x => x.id_invio === rec.id_invio)) a.push(rec); scrivi(K_ATTESA, a); }
+async function inviaInAttesa() {
+  const a = leggi(K_ATTESA, []); if (!a.length) return 0;
+  const rimasti = [];
+  for (const rec of a) { const e = await inviaRecord(rec); if (!e.ok && e.rete) rimasti.push(rec); }
+  if (rimasti.length) scrivi(K_ATTESA, rimasti); else togli(K_ATTESA);
+  return a.length - rimasti.length;
+}
+
+/* ---------- menu (link senza parametro) ---------- */
+function mostraMenu(sbagliato) {
+  const base = location.pathname + (TEST ? "?test=1&" : "?");
+  let sess = "";
+  for (let i = 1; i <= NUMERO_INCONTRI; i++) sess += `<option value="${i}">Incontro ${i}</option>`;
+  app.innerHTML = `<div class="card" style="margin-top:20px">
+    <h1>EMBER – Questionari</h1>
+    ${sbagliato ? `<div class="errore on">Il link aperto non è completo. Scegli qui il questionario.</div>` : `<p class="muted">Di solito si apre il link o il QR ricevuto durante il corso. In alternativa scegli qui.</p>`}
+    <div class="menu">
+      <a class="button" href="${base}m=T0">Questionario iniziale</a>
+      <div class="field" style="margin-top:16px"><label for="sel-s">Incontro</label><select id="sel-s">${sess}</select></div>
+      <button class="button sec" id="b-pre">Prima dell'attività di chiusura</button>
+      <button class="button sec" id="b-post">Dopo l'attività di chiusura</button>
+      <div class="field" style="margin-top:16px"><label for="sel-k">Test di conoscenza (inizio dell'incontro successivo)</label><select id="sel-k">${[1,2,3,4,5].map(i => `<option value="${i}">Modulo ${i}</option>`).join("")}</select></div>
+      <button class="button sec" id="b-k">Apri il test</button>
+      <a class="button" style="margin-top:16px" href="${base}m=T1">Questionario finale</a>
+      <a class="button" href="${base}m=T2">Questionario di follow-up</a>
+    </div></div>`;
+  const s = () => document.getElementById("sel-s").value;
+  document.getElementById("b-pre").onclick = () => location.href = `${base}m=S${s()}-pre`;
+  document.getElementById("b-post").onclick = () => location.href = `${base}m=S${s()}-post`;
+  document.getElementById("b-k").onclick = () => location.href = `${base}m=K${document.getElementById("sel-k").value}`;
+}
+
+/* ---------- pagina dei link e QR da stampare (?link=1) ---------- */
+function mostraMateriali() {
+  app.innerHTML = `<div class="card" style="margin-top:20px"><h1>Materiali del corso</h1>
+    ${MATERIALI_DISPONIBILI
+      ? `<p>Le slide dei sei moduli, per il ripasso.</p><div class="menu">${MATERIALI.map(([f, t]) => `<a class="button sec" href="materiali/${esc(f)}" target="_blank" rel="noopener">${esc(t)}</a>`).join("")}</div>`
+      : `<p>Le slide dei moduli saranno disponibili qui alla fine dello studio, dopo il questionario di follow-up.</p><p class="muted">Durante lo studio i test misurano che cosa resta del corso nel tempo: per questo il ripasso arriva dopo.</p>`}
+  </div>`;
+}
+
+function mostraLink() {
+  const base = location.origin + location.pathname + "?m=";
+  const voci = [["T0","Questionario iniziale"]];
+  for (let i = 1; i <= NUMERO_INCONTRI; i++) { if (i > 1 && i - 1 <= 5) voci.push([`K${i - 1}`, `Incontro ${i} – inizio: test di conoscenza modulo ${i - 1}`]); voci.push([`S${i}-pre`, `Incontro ${i} – prima dell'attività`]); voci.push([`S${i}-post`, `Incontro ${i} – dopo l'attività`]); }
+  voci.push(["T1","Questionario finale (con test di conoscenza modulo 6)"], ["T2","Follow-up (con test sull'intero corso)"]);
+  app.innerHTML = `<div class="card"><h1>Link e QR per i questionari</h1>
+    <p class="muted noprint">Stampa questa pagina o copia i link. Aggiungi <code>&test=1</code> a un link per fare prove senza mescolarle ai dati veri.</p>
+    ${voci.map(([m, t]) => `<div class="link-riga"><b>${esc(t)}</b><br><code>${esc(base + m)}</code><div class="qr" data-url="${esc(base + m)}"></div></div>`).join("")}</div>`;
+  const s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";
+  s.onload = () => document.querySelectorAll(".qr").forEach(el => { const q = qrcode(0, "M"); q.addData(el.dataset.url); q.make(); el.innerHTML = q.createSvgTag(4, 2); });
+  document.head.appendChild(s);
+}
+
+avvia();
+</script>
+</body>
+</html>
