@@ -9,7 +9,8 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f1f5f9;color:#1e293b;font-family:"Nunito",system-ui,sans-serif;font-size:17px}
-button,input,select{font-family:inherit;font-size:inherit}
+button,input,select,textarea{font-family:inherit;font-size:inherit}
+textarea{width:100%;min-height:220px;padding:12px;border:1px solid #cbd5e1;border-radius:11px;background:#fff;color:#1e293b;line-height:1.45;resize:vertical}
 button{cursor:pointer}
 button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:3px solid #f59e0b;outline-offset:3px}
@@ -64,13 +65,13 @@ input[type=number],select{width:100%;padding:12px;border:1px solid #cbd5e1;borde
    ================================================================== */
 
 // Indirizzo dell'app web Google Apps Script (Pubblica > Gestisci deployment > URL che finisce con /exec)
-const SAVE_URL = "https://script.google.com/macros/s/AKfycby1uBpWxAxkCn1QShUsHrdNjcFzK4EIqkLgTcBpxYsR-cG1YMQlBVY2BUGN45yVlUNgnQ/exec";
+const SAVE_URL = "https://script.google.com/macros/s/AKfycbyy6exyCjQzemcEAsV8-r1bEk3XEe8t3H773C7z1qyPQO4auZeuCeQlVtDFa37ZKL8FWg/exec";
 
 // Cambiala quando modifichi item o strumenti: finisce in ogni riga del foglio
-const VERSIONE = "2026-12-v7";
+const VERSIONE = "2026-12-v10";
 
 // Numero massimo di incontri (per i link delle sessioni)
-const NUMERO_INCONTRI = 6;
+const NUMERO_INCONTRI = 7;
 
 // true = alla fine di ogni sessione (fase "dopo") si aggiunge il questionario lampo
 const LAMPO_A_FINE_SESSIONE = false;
@@ -146,8 +147,7 @@ const STRUMENTI = {
 
 /* ---------- Test di conoscenza (H5) ----------
    Un test per modulo, 15 domande a scelta multipla.
-   Moduli 1-5: all'inizio dell'incontro successivo (link ?m=K1 ... ?m=K5).
-   Modulo 6: dentro il questionario finale T1 (salvato a parte come K6).
+   Moduli 1-6: all'inizio dell'incontro successivo (link ?m=K1 ... ?m=K6; K6 all'inizio dell'incontro 7).
    Intero corso (30 domande nuove): dentro il follow-up T2 (salvato a parte come KF).
    Le risposte corrette NON stanno qui ma nello script Google (CHIAVI_CONOSCENZA),
    così i docenti non possono vederle aprendo il codice della pagina.
@@ -305,15 +305,26 @@ const ANAGRAFICA = [
   { id:"age", testo:"Quanti anni hai?", numero:{min:20,max:80} },
   { id:"expcpia", testo:"Anni di esperienza al CPIA di Salerno", opz:["Meno di 1 anno","Da 1 a 5 anni","Da 6 a 10 anni","Oltre 10 anni"] },
   { id:"expother", testo:"Anni di esperienza in altre scuole", opz:["Nessuna","Meno di 1 anno","Da 1 a 5 anni","Da 6 a 10 anni","Oltre 10 anni"] },
+  { id:"modalita", testo:"Segui il corso in aula o online?", opz:["In aula","Online"] },
   { id:"expmind", testo:"Hai già partecipato a corsi o attività su mindfulness, autoregolazione, tecniche di rilassamento o pratiche mente-corpo?", opz:["Sì","No","Non sono sicuro/a"] },
   { id:"area", testo:"Qual è il tuo ambito disciplinare di insegnamento?", opz:["Ambito Linguistico-Umanistico","Ambito Scientifico e Tecnologico","Ambito Artistico e Motorio","Ambito Sostegno alla Disabilità"] },
   { id:"worktime", testo:"In quale fascia oraria svolgi prevalentemente il tuo lavoro?", opz:["Antimeridiano","Pomeridiano/serale","Entrambe"] },
   { id:"partime", testo:"Qual è la tua attuale posizione lavorativa?", opz:["Precario/a part-time","Precario/a full-time","A tempo indeterminato full-time","A tempo indeterminato part-time"] }
 ];
 const CONTAMINAZIONE = [
-  { id:"contam", testo:"Durante il periodo dello studio hai svolto per conto tuo pratiche di respirazione, rilassamento o mindfulness, al di fuori del corso?", opz:["Sì","No"] },
+  { id:"contam", testo:"Durante il periodo dello studio hai svolto per conto tuo pratiche di respirazione, rilassamento o mindfulness (per esempio l'abbraccio della farfalla), al di fuori del corso?", opz:["Sì","No"] },
   { id:"contam_freq", testo:"Se sì, con quale frequenza?", opz:["Meno di una volta a settimana","1-2 volte a settimana","3-5 volte a settimana","Quasi ogni giorno"], seSi:"contam" }
 ];
+// Scheda della riflessione scritta (braccio CTR), uguale in ogni incontro (protocollo MAT-H)
+const RIFLESSIONE = [
+  "Quali sono i due o tre concetti del modulo che ritieni più importanti?",
+  "A quale situazione concreta della tua classe si collegano? Descrivila: che cosa è successo, chi c'era, che cosa hai fatto.",
+  "Che cosa potresti fare in modo diverso in quella situazione?",
+  "Quale aspetto del modulo vorresti approfondire?"
+];
+const RIFLESSIONE_INCONTRO_7 = "Oggi, dove la scheda dice \"modulo\", pensa all'intero percorso; alla domanda 2 descrivi il caso o il progetto per la classe su cui hai lavorato oggi.";
+const AVVISO_RIFLESSIONE = "Inserisci solo il tuo codice e non scrivere nomi o dettagli che rendano riconoscibili altre persone.";
+
 const LAMPO_PROVA = [
   { id:"lprova", testo:"Nell'ultima settimana hai provato in classe qualcosa di quanto visto nel corso?", opz:["Sì","No"] }
 ];
@@ -325,10 +336,14 @@ const CONSENSO = "Ho letto e firmato il consenso informato allo studio EMBER. So
 /** Che cosa contiene ogni momento di rilevazione. */
 function descriviMomento(m) {
   if (m === "T0") return { nome:"Questionario iniziale", durata:"circa 6 minuti", consenso:true, doppioCodice:true, braccio:false, anagrafica:true, blocchi:["pss","maia"] };
-  if (m === "T1") return { nome:"Questionario finale", durata:"circa 10 minuti", braccio:true, blocchi:["pss","maia","k6"] };
+  if (m === "T1") return { nome:"Questionario finale", durata:"circa 5 minuti", braccio:true, blocchi:["pss","maia"] };
   if (m === "T2") return { nome:"Questionario di follow-up", durata:"circa 15 minuti", braccio:true, blocchi:["pss","maia","kf"], contaminazione:true };
-  const k = m.match(/^K([1-5])$/);
-  if (k) return { nome:`Test di conoscenza – modulo ${k[1]}`, durata:"circa 6 minuti", braccio:true, blocchi:["k" + k[1]] };
+  const k = m.match(/^K([1-6])$/);
+  // Il test di ripasso lo fanno tutti: chi non partecipa allo studio finisce in un foglio separato
+  if (k) return { nome:`Ripasso – modulo ${k[1]}`, durata:"circa 6 minuti", partecipazione:true, braccio:true, blocchi:["k" + k[1]] };
+  const rf = m.match(/^R(\d{1,2})$/);
+  if (rf && Number(rf[1]) >= 1 && Number(rf[1]) <= NUMERO_INCONTRI)
+    return { nome:`Riflessione scritta – incontro ${rf[1]}`, durata:"15 minuti", partecipazione:true, riflessione:Number(rf[1]), blocchi:[] };
   const s = m.match(/^S(\d{1,2})-(pre|post)$/);
   if (s && Number(s[1]) >= 1 && Number(s[1]) <= NUMERO_INCONTRI) {
     const post = s[2] === "post";
@@ -382,24 +397,27 @@ function costruisciPassi(d) {
   const p = [{ tipo:"intro" }];
   if (d.consenso) p.push({ tipo:"consenso" });
   p.push({ tipo:"codice" });
+  if (d.partecipazione) p.push({ tipo:"partecipa" });
   if (d.braccio) p.push({ tipo:"braccio" });
   if (d.anagrafica) p.push({ tipo:"form", domande:ANAGRAFICA, titolo:"Qualche informazione su di te" });
   d.blocchi.forEach(b => STRUMENTI[b].items.forEach(([id, testo, opz], i) =>
     p.push({ tipo:"item", blocco:b, id, testo, opz, n:i + 1, tot:STRUMENTI[b].items.length })));
   if (d.lampo) p.push({ tipo:"form", domande:LAMPO_PROVA, titolo:"Un'ultima domanda" });
   if (d.contaminazione) p.push({ tipo:"form", domande:CONTAMINAZIONE, titolo:"Un'ultima domanda" });
-  p.push({ tipo:"invio" });
+  if (d.riflessione) RIFLESSIONE.forEach((testo, i) => p.push({ tipo:"testo", id:"r" + (i + 1), testo, n:i + 1, tot:RIFLESSIONE.length }));
+  else p.push({ tipo:"invio" });
   return p;
 }
 
 /* ---------- bozza (sopravvive al ricaricamento della pagina) ---------- */
+function archivioBozza(m) { return /^R/.test(m) ? localStorage : sessionStorage; }
 function salvaBozza() {
-  try { sessionStorage.setItem("ember-bozza:" + S.momento, JSON.stringify({ momento:S.momento, passo:S.passo, risposte:S.risposte, codice:S.codice, braccio:S.braccio, inizio:S.inizio, id:S.id, ricorda:S.ricorda })); } catch {}
+  try { archivioBozza(S.momento).setItem("ember-bozza:" + S.momento, JSON.stringify({ momento:S.momento, passo:S.passo, risposte:S.risposte, codice:S.codice, braccio:S.braccio, partecipa:S.partecipa, inizio:S.inizio, id:S.id, ricorda:S.ricorda })); } catch {}
 }
 function ripristina(m) {
-  try { const b = JSON.parse(sessionStorage.getItem("ember-bozza:" + m) || "null"); return b && b.momento === m ? b : null; } catch { return null; }
+  try { const b = JSON.parse(archivioBozza(m).getItem("ember-bozza:" + m) || "null"); return b && b.momento === m ? b : null; } catch { return null; }
 }
-function cancellaBozza() { try { sessionStorage.removeItem("ember-bozza:" + S.momento); } catch {} }
+function cancellaBozza() { try { archivioBozza(S.momento).removeItem("ember-bozza:" + S.momento); } catch {} }
 
 /* ---------- disegno delle schermate ---------- */
 function cornice(html, { indietro = true } = {}) {
@@ -418,6 +436,7 @@ function cornice(html, { indietro = true } = {}) {
 }
 
 function vai(delta) {
+  S.dir = delta;
   S.passo = Math.max(0, Math.min(S.passi.length - 1, S.passo + delta));
   salvaBozza();
   mostra();
@@ -425,14 +444,21 @@ function vai(delta) {
 
 function mostra() {
   const p = S.passi[S.passo];
-  ({ intro:schermataIntro, consenso:schermataConsenso, codice:schermataCodice, braccio:schermataBraccio, form:schermataForm, item:schermataItem, invio:schermataInvio })[p.tipo](p);
+  ({ intro:schermataIntro, consenso:schermataConsenso, codice:schermataCodice, partecipa:schermataPartecipa, braccio:schermataBraccio, testo:schermataTesto, form:schermataForm, item:schermataItem, invio:schermataInvio })[p.tipo](p);
 }
 
 function schermataIntro() {
   cornice(`
     <h1>${esc(S.desc.nome)}</h1>
     <p>Tempo richiesto: <b>${esc(S.desc.durata)}</b>.</p>
-    <p>Non ci sono risposte giuste o sbagliate: rispondi pensando a te. Le risposte sono collegate solo al tuo codice personale, mai al tuo nome.</p>
+    ${S.desc.riflessione
+      ? `<p>Quindici minuti per riflettere per iscritto sull'incontro di oggi. Non ci sono risposte giuste o sbagliate e la scheda non viene valutata. L'assistente ti dirà quando passare alla domanda successiva.</p>
+         ${S.desc.riflessione === 7 ? `<p><b>${esc(RIFLESSIONE_INCONTRO_7)}</b></p>` : ""}
+         <p><b>${esc(AVVISO_RIFLESSIONE)}</b></p>
+         <p class="muted small">Quando lo invii, il testo viene salvato con il solo codice personale: se partecipi allo studio serve alla ricerca; se non partecipi, resta a parte e serve solo alla valutazione interna del corso. Finché non lo invii, resta salvato su questo dispositivo.</p>`
+      : S.desc.partecipazione
+      ? `<p>È un ripasso del modulo precedente, per tutti i docenti del corso. <b>Non è una verifica</b>: non c'è voto e nessuno vede i risultati con il tuo nome, perché le risposte sono collegate solo al tuo codice personale.</p>`
+      : `<p>Non ci sono risposte giuste o sbagliate: rispondi pensando a te. Le risposte sono collegate solo al tuo codice personale, mai al tuo nome.</p>`}
     ${S.desc.sessione ? `<p class="muted small">Rispondi subito, prima di parlare con altri.</p>` : ""}
     <button class="button" id="b-via">Inizia</button>`, { indietro:false });
   document.getElementById("b-via").onclick = () => vai(1);
@@ -491,7 +517,9 @@ function schermataCodice() {
     ${doppio
       ? `<p>Scegli una persona cara (un familiare o un amico) e inserisci la <b>sua data di nascita</b>. Sarà il tuo codice per tutti i questionari: scegli una data che ricorderai facilmente.</p>
          <p><b>Attenzione: non inserire la tua data di nascita.</b></p>`
-      : `<p>Inserisci la data di nascita della persona cara che hai scelto nel primo questionario.</p>`}
+      : S.desc.partecipazione
+        ? `<p>Inserisci la data di nascita di una persona cara: usa sempre la stessa. Se partecipi allo studio, è quella che hai scelto nel primo questionario.</p>`
+        : `<p>Inserisci la data di nascita della persona cara che hai scelto nel primo questionario.</p>`}
     <div class="field"><div class="lab">Data di nascita della persona cara</div>${selettoreData("d1")}</div>
     ${doppio ? `<div class="field"><div class="lab">Inseriscila di nuovo per conferma</div>${selettoreData("d2")}</div>` : ""}
     <label class="check"><input type="checkbox" id="c-ric" ${S.ricorda ? "checked" : ""}> <span>Ricorda il codice su questo telefono<br><span class="muted small">Non spuntare se il telefono è usato anche da altre persone.</span></span></label>
@@ -513,7 +541,41 @@ function schermataCodice() {
   };
 }
 
+function schermataPartecipa() {
+  const opz = [["sì","Sì, partecipo allo studio"],["no","No, non partecipo allo studio"]];
+  cornice(`
+    <h2>Partecipi allo studio EMBER?</h2>
+    ${S.desc.riflessione
+      ? `<p>La riflessione la scrivono tutti. Se non partecipi allo studio, il tuo testo viene salvato a parte, <b>non è usato per la ricerca</b> e serve solo alla valutazione interna del corso, letta nel suo insieme.</p>`
+      : `<p>Il ripasso lo fanno tutti. Se non partecipi allo studio, le tue risposte restano separate e <b>non sono usate per la ricerca</b>: servono solo a valutare il corso nel suo insieme.</p>`}
+    <div class="opzioni">${opz.map(([v, t]) => `<button class="opz ${S.partecipa === v ? "sel" : ""}" data-v="${v}">${esc(t)}</button>`).join("")}</div>`);
+  app.querySelectorAll(".opz").forEach(b => b.onclick = () => {
+    S.partecipa = b.dataset.v;
+    if (S.partecipa === "no") S.braccio = "";
+    else if (S.desc.riflessione) S.braccio = "CTR";
+    b.classList.add("sel");
+    setTimeout(() => vai(1), 180);
+  });
+}
+
+function schermataTesto(p) {
+  cornice(`
+    <div class="muted small" style="font-weight:800">Riflessione scritta · domanda ${p.n} di ${p.tot}</div>
+    <h2>${esc(p.testo)}</h2>
+    ${S.desc.riflessione === 7 && p.n <= 2 ? `<p class="muted small">${esc(RIFLESSIONE_INCONTRO_7)}</p>` : ""}
+    <textarea id="t-r" aria-label="${esc(p.testo)}">${esc(S.risposte[p.id] || "")}</textarea>
+    <p class="muted small">${esc(AVVISO_RIFLESSIONE)}</p>
+    ${p.n < p.tot ? `<button class="button" id="b-avanti">Domanda successiva</button>`
+      : `<div class="errore" id="err"></div><button class="button" id="b-invia">Invia</button>`}`);
+  const t = document.getElementById("t-r");
+  t.oninput = () => { S.risposte[p.id] = t.value.slice(0, 4000); salvaBozza(); };
+  if (p.n < p.tot) document.getElementById("b-avanti").onclick = () => { S.risposte[p.id] = t.value.slice(0, 4000); vai(1); };
+  else { const b = document.getElementById("b-invia"); b.onclick = () => { S.risposte[p.id] = t.value.slice(0, 4000); salvaBozza(); inviaTutto(b); }; }
+}
+
 function schermataBraccio() {
+  // Chi non partecipa allo studio non indica il braccio: si salta questa schermata
+  if (S.desc.partecipazione && S.partecipa === "no") { S.braccio = ""; return vai(S.dir < 0 ? -1 : 1); }
   cornice(`
     <h2>La tua attività di chiusura</h2>
     <p>Quale attività svolgi alla fine degli incontri?</p>
@@ -578,13 +640,13 @@ function schermataItem(p) {
   });
 }
 
-/** Un record per foglio: i test di T1 (K6) e T2 (KF) vanno a parte, nel foglio "Conoscenza". */
+/** Un record per foglio: il test di T2 (KF) va a parte, nel foglio "Conoscenza". */
 function costruisciRecord() {
   const base = () => ({ versione:VERSIONE, codice:S.codice, braccio:S.braccio || "",
     durata_sec:Math.round((Date.now() - S.inizio) / 1000), test:TEST ? 1 : 0 });
   const r = Object.assign(base(), { id_invio:S.id, momento:S.momento });
-  // T1 -> test del modulo 6 (K6); T2 -> test sull'intero corso (KF)
-  const sep = S.momento === "T1" ? "6" : S.momento === "T2" ? "f" : null;
+  // T2 -> test sull'intero corso (KF)
+  const sep = S.momento === "T2" ? "f" : null;
   const kt = sep && Object.assign(base(), { id_invio:S.id + "-k" + sep, momento:"K" + sep.toUpperCase() });
   const re = sep && new RegExp("^k" + sep + "_");
   let haTest = false;
@@ -593,6 +655,8 @@ function costruisciRecord() {
     if (re && re.test(k)) { kt[k] = v; haTest = true; } else r[k] = v;
   }
   if (S.risposte.consenso) r.consenso = "sì";
+  if (S.desc.partecipazione) { r.partecipa = S.partecipa || ""; if (S.partecipa === "no") r.braccio = ""; }
+  if (S.desc.riflessione && S.partecipa !== "no") r.braccio = "CTR";
   return haTest ? [r, kt] : [r];
 }
 
@@ -603,7 +667,10 @@ function schermataInvio() {
     <div class="errore" id="err"></div>
     <button class="button" id="b-invia">Invia</button>`);
   const btn = document.getElementById("b-invia");
-  btn.onclick = async () => {
+  btn.onclick = () => inviaTutto(btn);
+}
+
+async function inviaTutto(btn) {
     btn.disabled = true; btn.textContent = "Invio in corso…";
     if (!S.inviati) S.inviati = [];
     let esito = { ok:true };
@@ -617,7 +684,6 @@ function schermataInvio() {
     if (esito.ok) return fine(false);
     btn.disabled = false; btn.textContent = "Riprova";
     const err = document.getElementById("err"); err.textContent = "Invio non riuscito: " + (esito.error || "errore sconosciuto") + "."; err.classList.add("on");
-  };
 }
 
 function fine(inAttesa) {
@@ -628,6 +694,7 @@ function fine(inAttesa) {
       ? `<p>Al momento la connessione non funziona. Le risposte sono salvate su questo telefono e verranno inviate automaticamente la prossima volta che apri questa pagina con internet.</p>
          <button class="button" id="b-riprova">Riprova ora</button>`
       : `<div class="ok">Risposte inviate correttamente.</div>`}
+    ${S.desc && S.desc.riflessione ? `<p><b>Ora torna nella stanza principale.</b></p>` : ""}
     <p class="muted small" style="margin-top:14px">Il tuo codice: ${esc(leggibile(S.codice))}. Ricordalo per i prossimi questionari.</p>
   </div>`;
   const b = document.getElementById("b-riprova");
@@ -667,14 +734,16 @@ function mostraMenu(sbagliato) {
       <a class="button" href="${base}m=T0">Questionario iniziale</a>
       <div class="field" style="margin-top:16px"><label for="sel-s">Incontro</label><select id="sel-s">${sess}</select></div>
       <button class="button sec" id="b-pre">Prima dell'attività di chiusura</button>
+      <button class="button sec" id="b-rifl">Riflessione scritta</button>
       <button class="button sec" id="b-post">Dopo l'attività di chiusura</button>
-      <div class="field" style="margin-top:16px"><label for="sel-k">Test di conoscenza (inizio dell'incontro successivo)</label><select id="sel-k">${[1,2,3,4,5].map(i => `<option value="${i}">Modulo ${i}</option>`).join("")}</select></div>
+      <div class="field" style="margin-top:16px"><label for="sel-k">Test di conoscenza (inizio dell'incontro successivo)</label><select id="sel-k">${[1,2,3,4,5,6].map(i => `<option value="${i}">Modulo ${i}</option>`).join("")}</select></div>
       <button class="button sec" id="b-k">Apri il test</button>
       <a class="button" style="margin-top:16px" href="${base}m=T1">Questionario finale</a>
       <a class="button" href="${base}m=T2">Questionario di follow-up</a>
     </div></div>`;
   const s = () => document.getElementById("sel-s").value;
   document.getElementById("b-pre").onclick = () => location.href = `${base}m=S${s()}-pre`;
+  document.getElementById("b-rifl").onclick = () => location.href = `${base}m=R${s()}`;
   document.getElementById("b-post").onclick = () => location.href = `${base}m=S${s()}-post`;
   document.getElementById("b-k").onclick = () => location.href = `${base}m=K${document.getElementById("sel-k").value}`;
 }
@@ -691,8 +760,8 @@ function mostraMateriali() {
 function mostraLink() {
   const base = location.origin + location.pathname + "?m=";
   const voci = [["T0","Questionario iniziale"]];
-  for (let i = 1; i <= NUMERO_INCONTRI; i++) { if (i > 1 && i - 1 <= 5) voci.push([`K${i - 1}`, `Incontro ${i} – inizio: test di conoscenza modulo ${i - 1}`]); voci.push([`S${i}-pre`, `Incontro ${i} – prima dell'attività`]); voci.push([`S${i}-post`, `Incontro ${i} – dopo l'attività`]); }
-  voci.push(["T1","Questionario finale (con test di conoscenza modulo 6)"], ["T2","Follow-up (con test sull'intero corso)"]);
+  for (let i = 1; i <= NUMERO_INCONTRI; i++) { if (i > 1 && i - 1 <= 6) voci.push([`K${i - 1}`, `Incontro ${i} – inizio: test di conoscenza modulo ${i - 1}`]); voci.push([`S${i}-pre`, `Incontro ${i} – prima dell'attività`]); voci.push([`R${i}`, `Incontro ${i} – riflessione scritta`]); voci.push([`S${i}-post`, `Incontro ${i} – dopo l'attività`]); }
+  voci.push(["T1","Questionario finale"], ["T2","Follow-up (con test sull'intero corso)"]);
   app.innerHTML = `<div class="card"><h1>Link e QR per i questionari</h1>
     <p class="muted noprint">Stampa questa pagina o copia i link. Aggiungi <code>&test=1</code> a un link per fare prove senza mescolarle ai dati veri.</p>
     ${voci.map(([m, t]) => `<div class="link-riga"><b>${esc(t)}</b><br><code>${esc(base + m)}</code><div class="qr" data-url="${esc(base + m)}"></div></div>`).join("")}</div>`;
