@@ -68,7 +68,7 @@ input[type=number],select{width:100%;padding:12px;border:1px solid #cbd5e1;borde
 const SAVE_URL = "https://script.google.com/macros/s/AKfycbyy6exyCjQzemcEAsV8-r1bEk3XEe8t3H773C7z1qyPQO4auZeuCeQlVtDFa37ZKL8FWg/exec";
 
 // Cambiala quando modifichi item o strumenti: finisce in ogni riga del foglio
-const VERSIONE = "2026-12-v10";
+const VERSIONE = "2026-12-v11";
 
 // Numero massimo di incontri (per i link delle sessioni)
 const NUMERO_INCONTRI = 7;
@@ -322,6 +322,7 @@ const RIFLESSIONE = [
   "Che cosa potresti fare in modo diverso in quella situazione?",
   "Quale aspetto del modulo vorresti approfondire?"
 ];
+const MINUTI_RIFLESSIONE = [3, 4, 4, 2]; // tempi indicativi, nessun passaggio automatico
 const RIFLESSIONE_INCONTRO_7 = "Oggi, dove la scheda dice \"modulo\", pensa all'intero percorso; alla domanda 2 descrivi il caso o il progetto per la classe su cui hai lavorato oggi.";
 const AVVISO_RIFLESSIONE = "Inserisci solo il tuo codice e non scrivere nomi o dettagli che rendano riconoscibili altre persone.";
 
@@ -452,7 +453,7 @@ function schermataIntro() {
     <h1>${esc(S.desc.nome)}</h1>
     <p>Tempo richiesto: <b>${esc(S.desc.durata)}</b>.</p>
     ${S.desc.riflessione
-      ? `<p>Quindici minuti per riflettere per iscritto sull'incontro di oggi. Non ci sono risposte giuste o sbagliate e la scheda non viene valutata. L'assistente ti dirà quando passare alla domanda successiva.</p>
+      ? `<p>Quindici minuti per riflettere per iscritto sull'incontro di oggi. Non ci sono risposte giuste o sbagliate e la scheda non viene valutata. Le domande sono 4. Per restare nei 15 minuti, passa alla successiva dopo circa 3 minuti per la prima, 4 per la seconda, 4 per la terza e 2 per la quarta. Poi rileggi e invia.</p>
          ${S.desc.riflessione === 7 ? `<p><b>${esc(RIFLESSIONE_INCONTRO_7)}</b></p>` : ""}
          <p><b>${esc(AVVISO_RIFLESSIONE)}</b></p>
          <p class="muted small">Quando lo invii, il testo viene salvato con il solo codice personale: se partecipi allo studio serve alla ricerca; se non partecipi, resta a parte e serve solo alla valutazione interna del corso. Finché non lo invii, resta salvato su questo dispositivo.</p>`
@@ -560,7 +561,7 @@ function schermataPartecipa() {
 
 function schermataTesto(p) {
   cornice(`
-    <div class="muted small" style="font-weight:800">Riflessione scritta · domanda ${p.n} di ${p.tot}</div>
+    <div class="muted small" style="font-weight:800">Riflessione scritta · domanda ${p.n} di ${p.tot} · circa ${MINUTI_RIFLESSIONE[p.n - 1]} minuti</div>
     <h2>${esc(p.testo)}</h2>
     ${S.desc.riflessione === 7 && p.n <= 2 ? `<p class="muted small">${esc(RIFLESSIONE_INCONTRO_7)}</p>` : ""}
     <textarea id="t-r" aria-label="${esc(p.testo)}">${esc(S.risposte[p.id] || "")}</textarea>
